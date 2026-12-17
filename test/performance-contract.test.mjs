@@ -74,16 +74,16 @@ test('chart history retains the last 62 samples without mutating prior snapshots
 const withVisibilityMocks = (fallback, run) => {
   const oldDocument = globalThis.document, oldObserver = globalThis.IntersectionObserver
   const listeners = new Set()
-  let instance
+  const instances = []
   const doc = { visibilityState: 'visible', addEventListener(_name, cb) { listeners.add(cb) }, removeEventListener(_name, cb) { listeners.delete(cb) } }
   globalThis.document = doc
   globalThis.IntersectionObserver = fallback ? undefined : class {
-    constructor(cb) { this.cb = cb; instance = this }
+    constructor(cb) { this.cb = cb; instances.push(this) }
     observe(target) { this.target = target }
     disconnect() { this.disconnected = true }
     emit(ratio) { this.cb([{ target: this.target, isIntersecting: ratio >= 0, intersectionRatio: Math.max(0, ratio) }]) }
   }
-  try { run({ listeners, setTab(state) { doc.visibilityState = state; for (const cb of listeners) cb() }, getObserver: () => instance }) }
+  try { run({ listeners, setTab(state) { doc.visibilityState = state; for (const cb of listeners) cb() }, getObserver: () => instances.at(-1) }) }
   finally { globalThis.document = oldDocument; globalThis.IntersectionObserver = oldObserver }
 }
 
