@@ -1,0 +1,43 @@
+name: Native API real-core resource comparison
+'on':
+  workflow_dispatch:
+  push:
+    branches: ['candidate/native-closeout-r1']
+    paths:
+      - 'test/native-api/resource-benchmark.mjs'
+      - '.github/workflows/native-resource.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - name: Install locked dependencies
+        env:
+          HUSKY: '0'
+        run: pnpm install --frozen-lockfile
+      - name: Download pinned official core
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zsb-native-resource"
+          mkdir -p "$root"
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-amd64-glibc.tar.gz -o "$root/core.tar.gz"
+          echo "426ad7ec5957493d5087ed2f11cd197b185b1e5c3bec5cb2b9dec7a5b23a88d4  $root/core.tar.gz" | sha256sum -c -
+          tar -xzf "$root/core.tar.gz" -C "$root"
+          binary="$(find "$root" -type f -name sing-box -print -quit)"
+          test -x "$binary"
+          echo "ZSB_NATIVE_BINARY=$binary" >> "$GITHUB_ENV"
+      - name: Compare Clash, Hybrid and Native with equal loopback workload
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/resource-benchmark.mjs "$ZSB_NATIVE_BINARY" native-resource.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-resource-${{ github.sha }}
+          path: native-resource.json
+          if-no-files-found: error

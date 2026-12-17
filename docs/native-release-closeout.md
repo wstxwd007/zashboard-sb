@@ -1,0 +1,11 @@
+# Three-mode release closeout (candidate only)
+
+Baseline: 328ffa7960857d8209cf2d4e4ac92e8a205a0753. Stable channel remains v1.0.0. No production changes.
+
+The historical Native foundation documents are checkpoints, not the current product capability list. Native-only and Hybrid browser tests passed on Linux AMD64; Windows AMD64 and Linux ARM64 passed core API smoke tests, not browser tests. macOS ARM64 was cancelled on the initial matrix. RouterOS ARM64 remains pending physical acceptance.
+
+## Resource evidence
+The resource workflow compares three independently configured real sing-box 1.14.9 processes in balanced order (three repetitions). Each mode has no-client idle/load and client idle/load phases, identical eight local tunnels and 16 echo rounds. It records process CPU time, per-core CPU percentage, sampled RSS and received application bytes; a report is valid only after all nine trials complete. The benchmark uses protocol clients, not the dashboard or full network-wire accounting. Do not infer RouterOS savings from Linux x86 results. Compare raw repetitions and separate baseline versus client overhead; no predetermined performance benefit or arbitrary pass threshold.
+
+## Release gate
+Keep the existing manual approval workflow and immutable assets. Require same-head build/security evidence, isolated real browser regression, cross-platform core smoke, resource report, third-party license and protocol schema review, documented compatibility limitations, and real RouterOS acceptance (or explicitly mark that platform unverified). Do not switch latest or alter production before approval. The historical foundation reserves the major feature change for v1.1.0; package version remains unchanged until release numbering is deliberately reconciled.
