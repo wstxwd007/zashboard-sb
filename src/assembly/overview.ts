@@ -2,10 +2,11 @@ import { ref, watch } from 'vue'
 import { can } from './backend'
 import { activeConnections, downloadTotal, uploadTotal } from './connections'
 import { driver } from './driver'
+import { nativeMetrics } from './driver/native-metrics'
 
-const trafficStream = () => driver().metrics.traffic()
+const trafficStream = () => (nativeMetrics() ?? driver().metrics).traffic()
 
-const memoryStream = () => driver().metrics.memory()
+const memoryStream = () => (nativeMetrics() ?? driver().metrics).memory()
 
 export interface HistoryPoint {
   name: number

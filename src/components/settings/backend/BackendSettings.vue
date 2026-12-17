@@ -24,6 +24,10 @@
               </div>
             </div>
             <BackendSwitch :show-actions="false" />
+            <div v-if="nativeMetricsState !== 'idle'" class="flex flex-wrap items-center gap-2 px-1 text-xs">
+              <span :class="['fallback', 'failed'].includes(nativeMetricsState) ? 'text-warning' : ''">{{ $t(nativeMetricsLabels[nativeMetricsState]) }}</span>
+              <button v-if="['fallback', 'failed'].includes(nativeMetricsState)" class="btn btn-xs" @click="startBackendSession()">{{ $t('refresh') }}</button>
+            </div>
           </div>
         </SettingItem>
       </div>
@@ -74,6 +78,8 @@
 
 <script setup lang="ts">
 import { can } from '@/assembly/backend'
+import { nativeMetricsState } from '@/assembly/driver/native-metrics'
+import { startBackendSession } from '@/assembly/session'
 import { coreBrand } from '@/assembly/version'
 import BackendVersion from '@/components/common/BackendVersion.vue'
 import BackendSwitch from '@/components/settings/backend/BackendSwitch.vue'
@@ -85,6 +91,7 @@ import { isSettingVisible } from '@/helper/settings'
 import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
 import { computed } from 'vue'
 
+const nativeMetricsLabels = { idle: 'sbNativeMetricsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnected', fallback: 'sbNativeFallback', failed: 'sbNativeFailed' } as const
 const k = BACKEND_ITEM_KEYS
 const isVisibleBackendSwitch = useIsSettingVisible(k.backend)
 const isVisibleDnsQuery = useIsSettingVisible(k.DNSQuery)

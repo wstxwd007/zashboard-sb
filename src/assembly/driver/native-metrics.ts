@@ -1,0 +1,88 @@
+import { createNativeClient, type NativeStatus } from '@/api/native/client'
+import { ref, shallowRef } from 'vue'
+import type { Backend } from '@/types'
+import { createSharedStatus } from './shared-status'
+import type { MetricsDriver, Stream, TrafficSample, MemorySample } from './types'
+
+type Client = ReturnType<typeof createNativeClient>
+type State = 'idle' | 'connecting' | 'connected' | 'fallback' | 'failed'
+export const nativeMetricsState = ref<State>('idle')
+
+// Existing charts use numbers. Keep the protobuf counters exact until this display boundary.
+function displayNumber(value: bigint) {
+  return Number(value < 0n ? 0n : value)
+}
+
+export function createNativeMetrics(client: Client, onState: (state: State) => void) {
+  const shared = createSharedStatus<NativeStatus>(async (signal, emit) => {
+    for await (const sample of client.status(signal)) {
+      if (!sample.trafficAvailable) throw new Error('Native traffic statistics unavailable')
+      onState('connected')
+      emit(sample)
+    }
+    if (!signal.aborted) throw new Error('Native status stream ended')
+  }, () => onState('failed'))
+
+  function map<T>(convert: (sample: NativeStatus) => T): Stream<T> {
+    const data = shallowRef<T>()
+    const close = shared.subscribe(sample => { data.value = convert(sample) })
+    return { data, close }
+  }
+  const metrics: MetricsDriver = {
+    traffic: () => map<TrafficSample>(sample => ({
+      up: displayNumber(sample.uplink),
+      down: displayNumber(sample.downlink),
+      upTotal: displayNumber(sample.uplinkTotal),
+      downTotal: displayNumber(sample.downlinkTotal),
+    })),
+    memory: () => map<MemorySample>(sample => ({ inuse: displayNumber(sample.memory) })),
+  }
+  return {
+    metrics,
+    dispose() {
+      client.dispose()
+      return shared.dispose()
+    },
+  }
+}
+
+let generation = 0
+let client: Client | undefined
+let source: ReturnType<typeof createNativeMetrics> | undefined
+
+export function stopNativeMetrics() {
+  generation++
+  client?.dispose()
+  client = undefined
+  void source?.dispose()
+  source = undefined
+  nativeMetricsState.value = 'idle'
+}
+
+export async function prepareNativeMetrics(backend: Backend, clashVersion: string) {
+  stopNativeMetrics()
+  const config = backend.nativeMetrics
+  if (!config) return
+  const token = generation
+  nativeMetricsState.value = 'connecting'
+  try {
+    if (config.paired !== true || !config.endpoint.trim()) throw new Error('Native pairing not confirmed')
+    const next = createNativeClient(config.endpoint, config.secret)
+    client = next
+    const version = await next.verify()
+    if (token !== generation) return
+    const normalize = (value: string) => value.trim().replace(/^sing-box\s+/i, '').replace(/^v/, '')
+    if (normalize(version.version) !== normalize(clashVersion)) throw new Error('Native and Clash core versions differ')
+    // Matching versions do not prove identity; the operator must explicitly attest pairing.
+    source = createNativeMetrics(next, state => {
+      if (token === generation) nativeMetricsState.value = state
+    })
+  } catch {
+    if (token !== generation) return
+    client?.dispose()
+    client = undefined
+    nativeMetricsState.value = 'fallback'
+  }
+}
+
+export const nativeMetrics = () => source?.metrics

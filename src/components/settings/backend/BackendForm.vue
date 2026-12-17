@@ -65,6 +65,24 @@
         v-model="model.password"
       />
     </div>
+    <div class="border-base-border flex flex-col gap-2 border-t pt-3">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="checkbox checkbox-sm" :checked="!!model.nativeMetrics"
+          @change="toggleNativeMetrics(($event.target as HTMLInputElement).checked)" />
+        {{ $t('sbNativeMetricsPreview') }}
+      </label>
+      <template v-if="model.nativeMetrics">
+        <p class="text-base-content/65 text-xs">{{ $t('sbNativeMetricsHelp') }}</p>
+        <label class="text-sm">{{ $t('sbNativeEndpoint') }}</label>
+        <TextInput class="w-full" v-model="model.nativeMetrics.endpoint" placeholder="http://127.0.0.1:9091" />
+        <label class="text-sm">{{ $t('sbNativeSecret') }}</label>
+        <input type="password" class="input input-sm w-full" autocomplete="off" v-model="model.nativeMetrics.secret" />
+        <label class="flex items-start gap-2 text-xs">
+          <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.paired" />
+          {{ $t('sbNativePairConfirm') }}
+        </label>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -74,4 +92,8 @@ import TextInput from '@/components/common/TextInput.vue'
 import type { Backend } from '@/types'
 import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 const model = defineModel<Omit<Backend, 'uuid'>>({ required: true })
+const toggleNativeMetrics = (enabled: boolean) => {
+  if (enabled) model.value.nativeMetrics = { endpoint: '', secret: '', paired: false }
+  else delete model.value.nativeMetrics
+}
 </script>

@@ -7,13 +7,14 @@ import { initLogs, stopLogs } from './logs'
 import { initSatistic, stopSatistic } from './overview'
 import { dashboardLatencyResults, refreshProxiesAutomatically, resetAutomaticProxyRefresh, proxyMap, proxyGroupList, proxyProviederList } from './proxies'
 import { fetchRules, rules, ruleProviderList } from './rules'
-import { probeActiveBackend } from './version'
+import { probeActiveBackend, version } from './version'
+import { prepareNativeMetrics, stopNativeMetrics } from './driver/native-metrics'
 let generation = 0
 export const startBackendSession = async () => {
   const token = ++generation
   dashboardLatencyResults.reset()
   resetAutomaticProxyRefresh()
-  stopConnections(); stopLogs(); stopSatistic()
+  stopConnections(); stopLogs(); stopSatistic(); stopNativeMetrics()
   configs.value = { ...defaultConfig }; proxyMap.value = {}; proxyGroupList.value = []; proxyProviederList.value = []
   rules.value = []; ruleProviderList.value = []
   await probeActiveBackend()
@@ -21,6 +22,9 @@ export const startBackendSession = async () => {
   void fetchConfigs().catch(() => {})
   void refreshProxiesAutomatically().catch(() => {})
   void fetchRules().catch(() => {})
-  initConnections(); initLogs(); initSatistic()
+  initConnections(); initLogs()
+  await prepareNativeMetrics(activeBackend.value, version.value)
+  if (token !== generation) return
+  initSatistic()
 }
 watch(activeBackend, startBackendSession, { immediate: true })

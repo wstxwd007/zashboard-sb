@@ -10,6 +10,8 @@ export type Backend = {
   username?: string
   uuid: string
   label?: string
+  /** Experimental paired Native status source; other operations remain Clash. */
+  nativeMetrics?: { endpoint: string; secret: string; paired: boolean }
   disableUpgradeCore?: boolean
   disableTunMode?: boolean
 }
