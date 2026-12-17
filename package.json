@@ -22,6 +22,9 @@
     "package:sb": "python3 scripts/package-static.py"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.13.0",
+    "@connectrpc/connect": "2.1.2",
+    "@connectrpc/connect-web": "2.1.2",
     "@eslint/plugin-kit": "^0.7.2",
     "@heroicons/vue": "^2.2.0",
     "@tanstack/vue-table": "^8.21.3",

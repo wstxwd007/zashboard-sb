@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { probeNative } from './protocol.mjs'
+import { createNativeClient } from '../../src/api/native/client.ts'
+import { createNativeConnectionState } from '../../src/assembly/driver/native-connections.ts'
 
 const binary = resolve(process.argv[2] || './sing-box')
 const expectedVersion = process.argv[3] || '1.14.9'
@@ -107,6 +109,45 @@ try {
       memoryBytes: result.status.at(-1).memory,
       goroutines: result.status.at(-1).goroutines,
     }))
+  }
+  // Exercise the production-intended standard client independently of the wire probe.
+  const client = createNativeClient(base, secret)
+  try {
+    const version = await client.verify()
+    assert.equal(version.apiVersion, 4)
+    assert.equal(version.version, expectedVersion)
+    const statusController = new AbortController()
+    let count = 0
+    try {
+      for await (const status of client.status(statusController.signal)) {
+        assert.equal(typeof status.memory, 'bigint')
+        assert.ok(status.memory > 0n)
+        if (++count === 3) break
+      }
+      assert.equal(count, 3)
+    } finally {
+      statusController.abort()
+    }
+    const state = createNativeConnectionState()
+    const stream = state.begin()
+    const connectionController = new AbortController()
+    try {
+      let reset = false
+      for await (const events of client.connections(connectionController.signal)) {
+        assert.equal(events.reset, true)
+        assert.equal(stream.apply(events), true)
+        assert.equal(state.snapshot().phase, 'ready')
+        reset = true
+        break
+      }
+      assert.ok(reset, 'Missing initial connection reset')
+    } finally {
+      connectionController.abort()
+      stream.stop()
+    }
+    console.log('PASS: standard ConnectRPC GetVersion, status and connection reset')
+  } finally {
+    client.dispose()
   }
   console.log('PASS: isolated Native API authentication, CORS preflight, GetVersion and SubscribeStatus')
 } catch (error) {

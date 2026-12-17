@@ -17,6 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - name: Install locked dependencies
+        env:
+          HUSKY: '0'
+        run: pnpm install --frozen-lockfile
       - name: Download and verify pinned official sing-box release
         shell: bash
         run: |
@@ -34,4 +39,4 @@ jobs:
           "$binary" version
           echo "ZSB_NATIVE_BINARY=$binary" >> "$GITHUB_ENV"
       - name: Run real read-only gRPC-Web smoke test
-        run: node test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
