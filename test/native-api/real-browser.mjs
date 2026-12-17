@@ -74,9 +74,20 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
   let chrome
   let browser
   try {
-    const debugPort = await findFreePort()
-    chrome = await launchChrome({ port: debugPort, args: ['--no-sandbox'] })
-    browser = await connectBrowser(debugPort)
+    // Retry only browser startup, never an assertion or RPC mutation.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const debugPort = await findFreePort()
+      try {
+        chrome = await launchChrome({ port: debugPort, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+        browser = await connectBrowser(debugPort)
+        break
+      } catch (error) {
+        await chrome?.close()
+        chrome = undefined
+        if (attempt === 1) throw error
+        console.warn('Retrying isolated Chrome startup')
+      }
+    }
     for (const mode of ['native', 'native-connections', 'fallback', 'clash']) {
       const page = await browser.newPage()
       const backend = {
@@ -97,6 +108,11 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             if (url.pathname.endsWith('/SubscribeConnections')) window.__zsbRequests.nativeConnections++
             if (url.pathname.endsWith('/CloseConnection')) window.__zsbRequests.closeNative++
             return originalFetch.call(this, input, init)
+          }
+          const originalOpen = XMLHttpRequest.prototype.open
+          XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+            if (String(method).toUpperCase() === 'DELETE' && /\\/connections(?:\\/|$)/.test(new URL(url, location.href).pathname)) window.__zsbRequests.closeClash++
+            return originalOpen.call(this, method, url, ...rest)
           }
           const OriginalWebSocket = window.WebSocket
           window.WebSocket = class extends OriginalWebSocket {
