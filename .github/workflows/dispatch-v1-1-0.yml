@@ -1,0 +1,51 @@
+name: Dispatch owner-approved v1.1.0 release
+on:
+  push:
+    branches: ['release-dispatch/v1.1.0-9763e85']
+    paths: ['.github/workflows/dispatch-v1-1-0.yml']
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: dispatch-v1-1-0-9763e85
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'wstxwd007/zashboard-sb' && github.ref == 'refs/heads/release-dispatch/v1.1.0-9763e85'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Dispatch existing release workflow for exact approved main and verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: 'wstxwd007/zashboard-sb'
+          EXPECTED_SHA: '9763e8582d612b1a323fc65788d86ec6cbbd6a3e'
+          RUN_ID: '50103771770'
+          VERSION: '1.1.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$REPO/contents/package.json?ref=$EXPECTED_SHA" --jq .content | base64 -d | jq -r .version)" = "$VERSION"
+          for attempt in $(seq 1 60); do
+            gh api "repos/$REPO/actions/runs/$RUN_ID" > "$RUNNER_TEMP/build.json"
+            jq -e --arg sha "$EXPECTED_SHA" --arg repo "$REPO" '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .path == ".github/workflows/candidate-build.yml" and (.event == "push" or .event == "workflow_dispatch")' "$RUNNER_TEMP/build.json" >/dev/null
+            if test "$(jq -r .status "$RUNNER_TEMP/build.json")" = completed; then
+              test "$(jq -r .conclusion "$RUNNER_TEMP/build.json")" = success
+              break
+            fi
+            sleep 5
+          done
+          jq -e '.status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/build.json" >/dev/null
+          test "$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED_SHA"
+          # No release asset upload here. Existing release.yml enforces its own
+          # immutable build, security, license, integrity and environment gates.
+          if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Version already exists; no dispatch."
+            exit 0
+          fi
+          if gh api "repos/$REPO/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "Tag already exists; no dispatch."
+            exit 1
+          fi
+          gh workflow run release.yml --repo "$REPO" --ref main -f run_id="$RUN_ID" -f version="$VERSION" -f approval="RELEASE APPROVED"
