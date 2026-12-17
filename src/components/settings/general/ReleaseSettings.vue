@@ -10,7 +10,7 @@
         :class="panelUpdateAvailable ? 'text-warning font-semibold' : ''"
       >{{ $t(panelUpdateAvailable ? 'sbReleaseAvailable' : 'sbNoUpdate') }}</div>
       <div
-        v-else-if="panelStatus !== 'idle' && panelStatus !== 'ready'"
+        v-else-if="panelStatus !== 'idle'"
         :class="panelStatus === 'checking' || panelStatus === 'no-stable' ? 'opacity-70' : 'text-warning'"
       >{{ $t(statusLabel(panelStatus)) }}</div>
       <div
