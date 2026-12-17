@@ -9,6 +9,7 @@ import {
   FOLDER_MODE,
   GEOIP_ASN_DATABASE_URL,
   GEOIP_COUNTRY_DATABASE_URL,
+  GLOBAL,
   IP_INFO_API,
   IS_APPLE_DEVICE,
   LANG,
@@ -178,6 +179,7 @@ if (IPInfoAPI.value === IP_INFO_API.IPIP) {
 export const geoipCountryDatabaseURL = useStorage(
   'config/geoip-country-database-url',
   GEOIP_COUNTRY_DATABASE_URL,
+  GLOBAL,
 )
 export const geoipASNDatabaseURL = useStorage(
   'config/geoip-asn-database-url',
