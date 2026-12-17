@@ -12,6 +12,10 @@
       @scroll.passive="handleScroll"
     >
       <ProxiesCtrl />
+      <div v-if="nativeProxiesState !== 'idle'" :data-native-proxies="nativeProxiesState" class="px-3 py-1 text-xs" :class="nativeProxiesState === 'failed' ? 'text-warning' : 'text-base-content/60'">
+        {{ $t(nativeProxyLabels[nativeProxiesState]) }}
+        <button v-if="nativeProxiesState === 'failed'" class="btn btn-xs" @click="startBackendSession()">{{ $t('refresh') }}</button>
+      </div>
       <FolderTopBar v-if="foldersUiVisible" />
       <div
         ref="columnsRef"
@@ -42,6 +46,8 @@
 </template>
 
 <script setup lang="ts">
+import { nativeProxiesState } from '@/assembly/driver/native-proxies'
+import { startBackendSession } from '@/assembly/session'
 import { proxiesTabShow } from '@/store/proxies'
 import VirtualColumn from '@/components/common/VirtualColumn.vue'
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
@@ -61,6 +67,7 @@ import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folder
 import { useResizeObserver, useSessionStorage } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+const nativeProxyLabels = { idle: 'sbNativeProxiesPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeProxiesConnected', failed: 'sbNativeProxiesFailed' } as const
 const { padding } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,

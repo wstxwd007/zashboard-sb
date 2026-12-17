@@ -44,6 +44,9 @@ const zh: LANG_MESSAGE = {
   sbNativeLogsConnected: "原生日志已连接",
   sbNativeLogsFailed: "原生日志流已中断，请手动重试。",
   sbNativeLogsSilent: "日志等级为 Silent，未建立原生日志订阅。",
+  sbNativeProxiesPreview: "使用原生代理组及节点切换（预览；自定义测速仍使用 Clash）",
+  sbNativeProxiesConnected: "原生代理组已连接",
+  sbNativeProxiesFailed: "原生代理组订阅已中断，请手动重试。",
 
   setup: '配置',
   overview: '概览',

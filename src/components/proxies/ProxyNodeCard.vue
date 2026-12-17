@@ -1,6 +1,8 @@
 <template>
   <div
     :class="cardClass"
+    :data-proxy-node="name"
+    :data-proxy-active="!!active"
     @contextmenu.stop.prevent="handlerLatencyTest"
   >
     <div

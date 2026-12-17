@@ -42,6 +42,9 @@ const en = {
   sbNativeLogsConnected: "Native logs connected",
   sbNativeLogsFailed: "Native log stream interrupted. Retry explicitly.",
   sbNativeLogsSilent: "Native logs paused at silent level.",
+  sbNativeProxiesPreview: "Use Native proxy groups and selection (preview; custom latency tests still use Clash)",
+  sbNativeProxiesConnected: "Native proxy groups connected",
+  sbNativeProxiesFailed: "Native proxy stream interrupted. Retry explicitly.",
 
   setup: 'Setup',
   overview: 'Overview',

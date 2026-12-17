@@ -89,6 +89,10 @@
           <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.logs" />
           {{ $t('sbNativeLogsPreview') }}
         </label>
+        <label class="flex items-start gap-2 text-xs">
+          <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.proxies" />
+          {{ $t('sbNativeProxiesPreview') }}
+        </label>
       </template>
     </div>
   </div>

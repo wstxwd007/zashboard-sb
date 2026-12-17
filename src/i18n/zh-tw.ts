@@ -44,6 +44,9 @@ const zhTW: LANG_MESSAGE = {
   sbNativeLogsConnected: "原生日誌已連接",
   sbNativeLogsFailed: "原生日誌流已中斷，請手動重試。",
   sbNativeLogsSilent: "日誌等級為 Silent，未建立原生日誌訂閱。",
+  sbNativeProxiesPreview: "使用原生代理群組及節點切換（預覽；自訂測速仍使用 Clash）",
+  sbNativeProxiesConnected: "原生代理群組已連接",
+  sbNativeProxiesFailed: "原生代理群組訂閱已中斷，請手動重試。",
 
   setup: '配置',
   overview: '概覽',

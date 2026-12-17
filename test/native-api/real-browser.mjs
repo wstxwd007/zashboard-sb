@@ -93,14 +93,14 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
       const backend = {
         uuid: 'native-browser-test', type: 'clash', protocol: 'http', host: '127.0.0.1',
         port: String(clashPort), secondaryPath: '', label: 'Local test', password: clashSecret,
-        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'fallback' ? 'wrong-test-secret' : secret, paired: true, connections: mode === 'native-connections', logs: mode === 'native-connections' } } : {}),
+        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'fallback' ? 'wrong-test-secret' : secret, paired: true, connections: mode === 'native-connections', logs: mode === 'native-connections', proxies: mode === 'native-connections' } } : {}),
       }
       try {
         await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
           if (location.origin !== ${JSON.stringify(origin)}) return
           localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([backend]))})
           localStorage.setItem('setup/active-uuid', 'native-browser-test')
-          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0, nativeLogs: 0, clashLogs: 0 }
+          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0, nativeLogs: 0, clashLogs: 0, nativeGroups: 0, nativeOutbounds: 0, nativeSelect: 0, clashSelect: 0 }
           const originalFetch = window.fetch
           window.fetch = function(input, init) {
             const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href)
@@ -108,11 +108,15 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             if (url.pathname.endsWith('/SubscribeConnections')) window.__zsbRequests.nativeConnections++
             if (url.pathname.endsWith('/CloseConnection')) window.__zsbRequests.closeNative++
             if (url.pathname.endsWith('/SubscribeLog')) window.__zsbRequests.nativeLogs++
+            if (url.pathname.endsWith('/SubscribeGroups')) window.__zsbRequests.nativeGroups++
+            if (url.pathname.endsWith('/SubscribeOutbounds')) window.__zsbRequests.nativeOutbounds++
+            if (url.pathname.endsWith('/SelectOutbound')) window.__zsbRequests.nativeSelect++
             return originalFetch.call(this, input, init)
           }
           const originalOpen = XMLHttpRequest.prototype.open
           XMLHttpRequest.prototype.open = function(method, url, ...rest) {
             if (String(method).toUpperCase() === 'DELETE' && /\\/connections(?:\\/|$)/.test(new URL(url, location.href).pathname)) window.__zsbRequests.closeClash++
+            if (String(method).toUpperCase() === 'PUT' && new URL(url, location.href).pathname.includes('/proxies/')) window.__zsbRequests.clashSelect++
             return originalOpen.call(this, method, url, ...rest)
           }
           const OriginalWebSocket = window.WebSocket
@@ -164,6 +168,20 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
           const logsReady = await waitFor(() => page.evaluate("document.querySelector('[data-native-logs]')?.dataset.nativeLogs === 'connected' && document.body.innerText.includes('test-in')"), { timeout: 15000 })
           assert.notEqual(logsReady, null, 'Real native proxy log not rendered')
           console.log('PASS browser Native log stream and real traffic log')
+          await page.evaluate("location.hash = '#/proxies'")
+          const proxiesReady = await waitFor(() => page.evaluate("document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected' && !!document.querySelector('[data-proxy-node=direct-alt]')"), { timeout: 15000 })
+          assert.notEqual(proxiesReady, null, 'Native proxy groups not rendered')
+          await page.evaluate("document.querySelector('[data-proxy-node=direct-alt]').click()")
+          const selected = await waitFor(() => page.evaluate("document.querySelector('[data-proxy-node=direct-alt]')?.dataset.proxyActive === 'true'"), { timeout: 15000 })
+          assert.notEqual(selected, null, 'Native selector result not rendered')
+          const current = await fetch('http://127.0.0.1:' + clashPort + '/proxies/test-selector', { headers: { Authorization: 'Bearer ' + clashSecret }, signal: AbortSignal.timeout(5000) })
+          assert.equal((await current.json()).now, 'direct-alt')
+          const proxyCounts = await page.evaluate('window.__zsbRequests')
+          assert.equal(proxyCounts.nativeGroups, 1)
+          assert.equal(proxyCounts.nativeOutbounds, 1)
+          assert.equal(proxyCounts.nativeSelect, 1)
+          assert.equal(proxyCounts.clashSelect, 0)
+          console.log('PASS browser Native proxy groups and actual selector mutation')
         } else {
           assert.equal(counts.nativeLogs, 0)
           assert.equal(counts.clashLogs, 1)

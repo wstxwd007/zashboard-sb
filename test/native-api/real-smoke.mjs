@@ -56,8 +56,8 @@ try {
   await writeFile(config, JSON.stringify({
     log: { level: 'info' },
     inbounds: [{ type: 'mixed', tag: 'test-in', listen: '127.0.0.1', listen_port: proxyPort }],
-    outbounds: [{ type: 'direct', tag: 'direct' }],
-    route: { final: 'direct' },
+    outbounds: [{ type: 'direct', tag: 'direct' }, { type: 'direct', tag: 'direct-alt' }, { type: 'selector', tag: 'test-selector', outbounds: ['direct', 'direct-alt'], default: 'direct' }],
+    route: { final: 'test-selector' },
     experimental: { clash_api: {
       external_controller: `127.0.0.1:${clashPort}`, secret: clashSecret,
       access_control_allow_origin: [origin],

@@ -44,6 +44,9 @@ const ru: LANG_MESSAGE = {
   sbNativeLogsConnected: "Нативные журналы подключены",
   sbNativeLogsFailed: "Поток журналов прерван. Повторите подключение.",
   sbNativeLogsSilent: "Нативные журналы отключены уровнем silent.",
+  sbNativeProxiesPreview: "Нативные группы и выбор прокси (предпросмотр; тест задержки через Clash)",
+  sbNativeProxiesConnected: "Нативные группы подключены",
+  sbNativeProxiesFailed: "Поток групп прерван. Повторите подключение.",
 
   setup: 'Настройка',
   overview: 'Обзор',

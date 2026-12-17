@@ -3,6 +3,7 @@ import { core, Core } from '@/assembly/backend'
 import { activeBackend } from '@/store/setup'
 import { activeConnections, connectionAccessor, disconnectById } from '@/assembly/connections'
 import { driver } from '@/assembly/driver'
+import { nativeProxies } from '@/assembly/driver/native-proxies'
 import { GLOBAL, IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
 import { notifyRequestError } from '@/helper/request-error'
 import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/settings'
@@ -24,7 +25,8 @@ export const fetchProxies = async () => {
   const backend = activeBackend.value
   const nowTime = ++fetchTime
 
-  const { proxies, providers } = await driver().proxies.fetch()
+  const native = nativeProxies()
+  const { proxies, providers } = await (native ? native.fetch() : driver().proxies.fetch())
 
   if (fetchTime !== nowTime || activeBackend.value !== backend) {
     return
@@ -92,7 +94,9 @@ export const refreshProxiesAutomatically = () => {
 
 export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {
   try {
+    const backend = activeBackend.value
     const proxyGroup = proxyMap.value[proxyGroupName]
+    if (!proxyGroup || proxyGroup.selectable === false) return
 
     if (proxyGroup.type.toLowerCase() === PROXY_TYPE.LoadBalance) return
     if (proxyGroup.now === proxyName) {
@@ -100,8 +104,12 @@ export const handlerProxySelect = async (proxyGroupName: string, proxyName: stri
       if (proxyGroup.now === proxyName) return
     }
 
-    await driver().proxies.select(proxyGroupName, proxyName)
-    proxyMap.value[proxyGroupName].now = proxyName
+    if (activeBackend.value !== backend) return
+    const native = nativeProxies()
+    if (native) await native.select(proxyGroupName, proxyName)
+    else await driver().proxies.select(proxyGroupName, proxyName)
+    if (activeBackend.value !== backend || !proxyMap.value[proxyGroupName]) return
+    if (!native) proxyMap.value[proxyGroupName].now = proxyName
 
     if (automaticDisconnection.value) {
       activeConnections.value
