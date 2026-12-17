@@ -2,12 +2,74 @@
 // Secrets are ephemeral; do not put them in URLs or logs.
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
+import { createServer } from 'node:net'
+import { request } from 'node:http'
 import { connectBrowser, waitFor, sleep } from '../lib/cdp.mjs'
 import { launchChrome } from '../lib/chrome.mjs'
 import { findFreePort } from '../lib/ports.mjs'
 import { serveDirectory } from '../lib/static-server.mjs'
 
-export async function verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret }) {
+async function testConnectionTraffic(page, proxyPort) {
+  const peers = new Set()
+  const target = createServer(socket => {
+    peers.add(socket)
+    socket.on('error', () => {})
+    socket.once('close', () => peers.delete(socket))
+    socket.pipe(socket)
+  })
+  await new Promise((resolve, reject) => {
+    target.once('error', reject)
+    target.listen(0, '127.0.0.1', resolve)
+  })
+  const address = '127.0.0.1:' + target.address().port
+  let tunnel
+  try {
+    await page.evaluate("location.hash = '#/connections'")
+    const ready = await waitFor(() => page.evaluate("document.querySelector('[data-native-connections]')?.dataset.nativeConnections === 'connected' && !!document.querySelector('table')"), { timeout: 15000 })
+    assert.notEqual(ready, null, 'Native connection page did not open')
+    tunnel = await new Promise((resolve, reject) => {
+      const req = request({ hostname: '127.0.0.1', port: proxyPort, method: 'CONNECT', path: address })
+      req.on('error', reject)
+      req.setTimeout(5000, () => req.destroy(new Error('Local CONNECT timeout')))
+      req.on('connect', (res, socket) => {
+        if (res.statusCode !== 200) { socket.destroy(); reject(new Error('Local CONNECT rejected')); return }
+        socket.setTimeout(0)
+        resolve(socket)
+      })
+      req.end()
+    })
+    tunnel.on('error', () => {})
+    const closed = new Promise(resolve => tunnel.once('close', resolve))
+    const data = Buffer.alloc(32768, 65)
+    await new Promise((resolve, reject) => {
+      let received = 0
+      const timer = setTimeout(() => reject(new Error('Local echo timeout')), 5000)
+      tunnel.on('data', chunk => {
+        received += chunk.length
+        if (received >= data.length) { clearTimeout(timer); resolve() }
+      })
+      tunnel.write(data)
+    })
+    const row = await waitFor(() => page.evaluate(`[...document.querySelectorAll('tbody tr')].some(r => r.innerText.includes(${JSON.stringify(address)}) && r.querySelector('[data-connection-close]'))`), { timeout: 15000 })
+    assert.notEqual(row, null, 'Real proxied connection not rendered')
+    await sleep(1300)
+    const countBefore = await page.evaluate('window.__zsbRequests.closeNative')
+    await page.evaluate(`[...document.querySelectorAll('tbody tr')].find(r => r.innerText.includes(${JSON.stringify(address)})).querySelector('[data-connection-close]').click()`)
+    const closedInTime = await Promise.race([closed.then(() => true), sleep(10000).then(() => false)])
+    assert.equal(closedInTime, true, 'Closing Native connection did not close the real tunnel')
+    const removed = await waitFor(() => page.evaluate(`![...document.querySelectorAll('tbody tr')].some(r => r.innerText.includes(${JSON.stringify(address)}) && r.querySelector('[data-connection-close]'))`), { timeout: 10000 })
+    assert.notEqual(removed, null, 'Closed connection remains in active list')
+    assert.equal(await page.evaluate('window.__zsbRequests.closeNative'), countBefore + 1)
+    assert.equal(await page.evaluate('window.__zsbRequests.closeClash'), 0)
+    console.log('PASS browser Native real loopback traffic and close RPC')
+  } finally {
+    tunnel?.destroy()
+    for (const peer of peers) peer.destroy()
+    await new Promise(resolve => target.close(resolve))
+  }
+}
+
+export async function verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret, proxyPort }) {
   const app = await serveDirectory(resolve('dist'), Number(new URL(origin).port))
   let chrome
   let browser
@@ -15,23 +77,25 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
     const debugPort = await findFreePort()
     chrome = await launchChrome({ port: debugPort, args: ['--no-sandbox'] })
     browser = await connectBrowser(debugPort)
-    for (const mode of ['native', 'fallback', 'clash']) {
+    for (const mode of ['native', 'native-connections', 'fallback', 'clash']) {
       const page = await browser.newPage()
       const backend = {
         uuid: 'native-browser-test', type: 'clash', protocol: 'http', host: '127.0.0.1',
         port: String(clashPort), secondaryPath: '', label: 'Local test', password: clashSecret,
-        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'native' ? secret : 'wrong-test-secret', paired: true } } : {}),
+        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'fallback' ? 'wrong-test-secret' : secret, paired: true, connections: mode === 'native-connections' } } : {}),
       }
       try {
         await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
           if (location.origin !== ${JSON.stringify(origin)}) return
           localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([backend]))})
           localStorage.setItem('setup/active-uuid', 'native-browser-test')
-          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0 }
+          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0 }
           const originalFetch = window.fetch
           window.fetch = function(input, init) {
             const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href)
             if (url.pathname.endsWith('/SubscribeStatus')) window.__zsbRequests.status++
+            if (url.pathname.endsWith('/SubscribeConnections')) window.__zsbRequests.nativeConnections++
+            if (url.pathname.endsWith('/CloseConnection')) window.__zsbRequests.closeNative++
             return originalFetch.call(this, input, init)
           }
           const OriginalWebSocket = window.WebSocket
@@ -46,7 +110,7 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
           }
         })()` })
         await page.goto(origin + '/#/settings?section=backend')
-        const expected = mode === 'native' ? 'connected' : 'fallback'
+        const expected = mode === 'fallback' ? 'fallback' : 'connected'
         const ready = await waitFor(async () => {
           try {
             return await page.evaluate(mode === 'clash'
@@ -57,8 +121,14 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
         assert.notEqual(ready, null, 'Dashboard did not reach expected mode: ' + mode)
         await sleep(2200)
         const counts = await page.evaluate('window.__zsbRequests')
-        assert.ok(counts.connections >= 1, 'Existing Clash connection stream missing')
-        if (mode === 'native') {
+        if (mode === 'native-connections') {
+          assert.equal(counts.connections, 0)
+          assert.equal(counts.nativeConnections, 1)
+        } else {
+          assert.ok(counts.connections >= 1, 'Existing Clash connection stream missing')
+          assert.equal(counts.nativeConnections, 0)
+        }
+        if (mode === 'native' || mode === 'native-connections') {
           assert.equal(counts.status, 1, 'Native metrics must share one status subscription')
           assert.equal(counts.traffic, 0)
           assert.equal(counts.memory, 0)
@@ -68,6 +138,7 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
           assert.equal(counts.memory, 1)
         }
         console.log('PASS browser mode ' + mode + ': ' + JSON.stringify(counts))
+        if (mode === 'native-connections') await testConnectionTraffic(page, proxyPort)
       } finally {
         await page.close()
       }

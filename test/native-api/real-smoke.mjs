@@ -49,10 +49,13 @@ try {
   const port = await freePort()
   let clashPort = await freePort()
   while (clashPort === port) clashPort = await freePort()
+  let proxyPort = await freePort()
+  while (proxyPort === port || proxyPort === clashPort) proxyPort = await freePort()
   const base = `http://127.0.0.1:${port}`
   const config = join(dir, 'config.json')
   await writeFile(config, JSON.stringify({
     log: { level: 'warn' },
+    inbounds: [{ type: 'mixed', tag: 'test-in', listen: '127.0.0.1', listen_port: proxyPort }],
     outbounds: [{ type: 'direct', tag: 'direct' }],
     route: { final: 'direct' },
     experimental: { clash_api: {
@@ -159,7 +162,7 @@ try {
   }
   console.log('PASS: isolated Native API authentication, CORS preflight, GetVersion and SubscribeStatus')
   if (process.env.ZSB_NATIVE_BROWSER === '1') {
-    await verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret })
+    await verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret, proxyPort })
   }
 } catch (error) {
   // Never print a generated token, even if the tested process echoes it.

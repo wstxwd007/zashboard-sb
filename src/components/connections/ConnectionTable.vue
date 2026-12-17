@@ -346,6 +346,7 @@ const columnDefinitions: ColumnDef<Connection>[] = [
         'button',
         {
           class: 'btn btn-xs btn-circle',
+          'data-connection-close': row.original.id,
           onClick: (e) => {
             const connection = row.original
 

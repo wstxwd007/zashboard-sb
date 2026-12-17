@@ -5,6 +5,11 @@ name: Native API isolated interoperability
     branches: ['candidate/api-native-foundation']
     paths:
       - 'test/native-api/**'
+      - 'src/api/native/**'
+      - 'src/assembly/driver/native-*.ts'
+      - 'src/assembly/connections.ts'
+      - 'src/assembly/session.ts'
+      - 'src/components/connections/**'
       - '.github/workflows/native-interop.yml'
 permissions:
   contents: read
