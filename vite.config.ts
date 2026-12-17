@@ -2,6 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import { execSync } from 'child_process'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { version } from './package.json'
@@ -33,6 +34,32 @@ export default defineConfig({
       name: 'zashboard-sb-release-marker',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'zashboard-sb-version.json', source: JSON.stringify({ project: 'Zashboard-SB', version }) + '\n' })
+      },
+    },
+    {
+      name: 'zashboard-sb-bundle-package-inventory',
+      generateBundle(_options, bundle) {
+        const packages = new Map<string, { name: string; version: string }>()
+        let unresolved = 0
+        for (const output of Object.values(bundle)) {
+          if (output.type !== 'chunk') continue
+          for (const id of Object.keys(output.modules)) {
+            const path = id.replace(/\\/g, '/')
+            const separator = '/node_modules/'
+            const at = path.lastIndexOf(separator)
+            if (at < 0) continue
+            const tail = path.slice(at + separator.length)
+            const parts = tail.split('/')
+            const name = parts.slice(0, tail.startsWith('@') ? 2 : 1).join('/')
+            try {
+              const root = path.slice(0, at + separator.length) + name
+              const info = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'))
+              if (typeof info.name !== 'string' || typeof info.version !== 'string') throw new Error('Invalid manifest')
+              packages.set(`${info.name}@${info.version}`, { name: info.name, version: info.version })
+            } catch { unresolved++ }
+          }
+        }
+        this.emitFile({ type: 'asset', fileName: 'zashboard-sb-bundle-packages.json', source: JSON.stringify({ scope: 'main Vite output chunk module IDs; conservative, not CSS/assets, nested worker or complete runtime dependency graph', unresolved, packages: [...packages.values()].sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`)) }, null, 2) + '\n' })
       },
     },
     vue(),

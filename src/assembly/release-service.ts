@@ -3,10 +3,9 @@ import { activeBackend } from '@/store/setup'
 import { getUrlFromBackend } from '@/helper/utils'
 import { version, zashboardVersion } from './version'
 import { isSingboxVersion } from './singbox-contract'
-import { CORE_REPO, PANEL_REPO, PANEL_DOWNLOAD, executeNativeUpgrade, readStableRelease, releaseFresh, sameLocalPanel, stableVersion, updateAvailable, type Release } from './release-contract'
+import { PANEL_DOWNLOAD, executeNativeUpgrade, fetchStableRelease, releaseFresh, sameLocalPanel, stableVersion, updateAvailable, type Release, type ReleaseStatus } from './release-contract'
 
 type Kind = 'panel' | 'core'
-type Status = 'idle' | 'checking' | 'ready' | 'error'
 const key = (kind: Kind) => `zashboard-sb/releases/v1/${kind}`
 const cached = (kind: Kind): Release | null => {
   try {
@@ -18,8 +17,8 @@ const panel = ref<Release | null>(cached('panel'))
 const core = ref<Release | null>(cached('core'))
 export const panelRelease = panel
 export const coreRelease = core
-export const panelStatus = ref<Status>('idle')
-export const coreStatus = ref<Status>('idle')
+export const panelStatus = ref<ReleaseStatus>('idle')
+export const coreStatus = ref<ReleaseStatus>('idle')
 export const panelUpdateAvailable = computed(() => !!panel.value && updateAvailable(zashboardVersion.value, panel.value.version))
 export const coreUpdateAvailable = computed(() => !!core.value && updateAvailable(version.value, core.value.version))
 const tasks: Partial<Record<Kind, Promise<void>>> = {}
@@ -28,7 +27,8 @@ export const checkRelease = (kind: Kind, force = false): Promise<void> => {
   const result = kind === 'panel' ? panel : core
   const status = kind === 'panel' ? panelStatus : coreStatus
   if (tasks[kind]) return tasks[kind]!
-  if (!force && releaseFresh(result.value, Date.now())) { status.value = 'ready'; return Promise.resolve() }
+  if (!force && status.value === 'idle' && releaseFresh(result.value, Date.now())) { status.value = 'ready'; return Promise.resolve() }
+  if (!force && status.value === 'ready' && releaseFresh(result.value, Date.now())) return Promise.resolve()
   if (!force && Date.now() - (attempted[kind] || 0) < 60 * 60 * 1000) return Promise.resolve()
   attempted[kind] = Date.now()
   status.value = 'checking'
@@ -36,13 +36,15 @@ export const checkRelease = (kind: Kind, force = false): Promise<void> => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 10000)
     try {
-      const repo = kind === 'panel' ? PANEL_REPO : CORE_REPO
-      const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal, headers: { Accept: 'application/vnd.github+json' } })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const next = { version: readStableRelease(await response.json(), kind === 'panel'), checkedAt: Date.now() }
-      result.value = next
-      status.value = 'ready'
-      try { localStorage.setItem(key(kind), JSON.stringify(next)) } catch { /* cache is optional */ }
+      const response = await fetchStableRelease(kind === 'panel', controller.signal)
+      status.value = response.status
+      if (response.status === 'ready') {
+        result.value = response.release
+        try { localStorage.setItem(key(kind), JSON.stringify(response.release)) } catch { /* cache is optional */ }
+      } else if (response.status === 'no-stable') {
+        result.value = null
+        try { localStorage.removeItem(key(kind)) } catch { /* cache is optional */ }
+      }
     } catch { status.value = 'error' } finally { clearTimeout(timer) }
   })().finally(() => { delete tasks[kind] })
   tasks[kind] = task

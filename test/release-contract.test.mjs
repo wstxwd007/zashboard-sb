@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { stableVersion, updateAvailable, readStableRelease, sameLocalPanel, releaseFresh, CHECK_TTL, PANEL_DOWNLOAD, executeNativeUpgrade } from '../src/assembly/release-contract.ts'
+import { stableVersion, updateAvailable, readStableRelease, sameLocalPanel, releaseFresh, CHECK_TTL, PANEL_DOWNLOAD, executeNativeUpgrade, fetchStableRelease } from '../src/assembly/release-contract.ts'
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 test('stable version comparison is numeric and prereleases do not become update targets', () => {
   assert.equal(stableVersion('v1.15.0'), '1.15.0')
@@ -37,7 +37,7 @@ test('native update requires explicit URL and backup, has no core upgrade or aut
   assert.match(s,/!backupConfirmed/)
   assert.match(s,/upgradeState.value === 'uncertain'/)
   assert.match(s,/executeNativeUpgrade/)
-  assert.match(s,/credentials: 'omit'/)
+  assert.match(read('src/assembly/release-contract.ts'),/credentials: 'omit'/)
   assert.match(read('src/assembly/release-contract.ts'),/installed.version !== target/)
   assert.doesNotMatch(s,/\/upgrade['"`]/)
   assert.doesNotMatch(read('src/components/settings/general/GeneralSettings.vue'),/autoUpgradeDashboard/)
@@ -67,4 +67,30 @@ test('failed HTTP or wrong version does not report native upgrade success or ret
   count=0
   await assert.rejects(executeNativeUpgrade('http://127.0.0.1:9090','fixture-secret','1.0.0',signal,async()=>{count++;return new Response(JSON.stringify(count===1?{status:'ok'}:{project:'Zashboard-SB',version:'0.9.0'}))}))
   assert.equal(count,2)
+})
+
+const signal = new AbortController().signal
+const response = (status, data = {}, headers = {}) => new Response(JSON.stringify(data), {status, headers})
+test('latest 404 distinguishes public repository without stable release from inaccessible repository', async () => {
+  for (const [meta, expected] of [[response(200,{private:false,full_name:'wstxwd007/zashboard-sb'}),'no-stable'],[response(404),'unavailable'],[response(200,{private:true,full_name:'wstxwd007/zashboard-sb'}),'unavailable'],[response(500),'error']]) {
+    const calls = []
+    const result = await fetchStableRelease(true, signal, async (url, opts) => {
+      calls.push(String(url)); assert.equal(opts.credentials,'omit'); assert.equal(opts.headers.Authorization,undefined)
+      return calls.length === 1 ? response(404) : meta
+    })
+    assert.equal(result.status,expected)
+    assert.deepEqual(calls,['https://api.github.com/repos/wstxwd007/zashboard-sb/releases/latest','https://api.github.com/repos/wstxwd007/zashboard-sb'])
+  }
+})
+test('release errors distinguish rate limit, access denial, invalid release and network failure', async () => {
+  for (const [r, status] of [[response(429),'rate-limited'],[response(403,{}, {'x-ratelimit-remaining':'0'}),'rate-limited'],[response(403),'unavailable'],[response(500),'error'],[response(200,{tag_name:'v1.0.0-rc.2',draft:false,prerelease:true}),'error']]) {
+    assert.equal((await fetchStableRelease(true,signal,async()=>r)).status,status)
+  }
+  assert.equal((await fetchStableRelease(false,signal,async()=>{throw new Error('network')})).status,'error')
+})
+test('stable release result is normalized and panel requires expected assets', async () => {
+  const data={tag_name:'v1.0.0',draft:false,prerelease:false,assets:[]}
+  const core=await fetchStableRelease(false,signal,async()=>response(200,data))
+  assert.equal(core.status,'ready'); assert.equal(core.release.version,'1.0.0')
+  assert.equal((await fetchStableRelease(true,signal,async()=>response(200,data))).status,'error')
 })

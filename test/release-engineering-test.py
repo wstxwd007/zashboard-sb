@@ -49,6 +49,14 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(rows[0]['name'],'@scope/x');self.assertEqual(len(notices),1)
             self.assertEqual(bom['components'][0]['version'],'1.0.0')
             self.assertEqual(bom['components'][0]['purl'],'pkg:npm/%40scope/x@1.0.0')
+    def test_bundle_review_is_positive_evidence_only(self):
+        rows = [{'name':'a','version':'1','license':'MIT','files':[]}, {'name':'b','version':'2','license':'MIT','files':[]}, {'name':'c','version':'3','license':'ISC','files':[{'name':'LICENSE'}]}]
+        result = inv.bundle_license_review(rows, {'scope':'fixture','unresolved':1,'packages':[{'name':'a','version':'1'},{'name':'other','version':'1'}]})
+        self.assertEqual([r['main_chunk_module_seen'] for r in result['missing_license_text_or_declaration']], [True,False])
+        self.assertEqual(result['status'],'MANUAL_REVIEW_REQUIRED')
+        self.assertEqual(result['unmatched_chunk_packages'],[{'name':'other','version':'1'}])
+        with self.assertRaises(ValueError): inv.bundle_license_review(rows,{'scope':'fixture','unresolved':0,'packages':[]})
+
     def test_inventory_missing_direct_dependency_fails(self):
         with tempfile.TemporaryDirectory() as d:
             r=Path(d);(r/'node_modules/.pnpm').mkdir(parents=True);(r/'package.json').write_text('{"name":"fixture","version":"1.0.0","dependencies":{"missing":"1"}}')

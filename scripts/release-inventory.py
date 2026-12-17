@@ -55,6 +55,24 @@ def inventory(root: Path):
     return rows, bom, notices
 
 
+def bundle_license_review(rows, report):
+    """Positive bundle evidence only; non-matches do not prove absence."""
+    identities = {(row['name'], row['version']) for row in rows}
+    matched = {(row['name'], row['version']) for row in report['packages']}
+    if not matched or not isinstance(report['unresolved'], int) or report['unresolved'] < 0:
+        raise ValueError('Invalid main chunk package inventory')
+    missing = []
+    for row in rows:
+        if not row['files'] or row['license'] == 'UNKNOWN':
+            missing.append({'name': row['name'], 'version': row['version'], 'license': row['license'],
+                            'main_chunk_module_seen': (row['name'], row['version']) in matched})
+    return {'scope': report['scope'], 'unresolved_module_ids': report['unresolved'],
+            'main_chunk_packages': report['packages'], 'missing_license_text_or_declaration': missing,
+            'unmatched_chunk_packages': [{'name': n, 'version': v} for n, v in sorted(matched-identities)],
+            'status': 'MANUAL_REVIEW_REQUIRED',
+            'limitations': 'Non-matches are not proof of absence; CSS, copied assets, worker builds and inlined code need separate review.'}
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     rows, bom, notices = inventory(root)
@@ -62,6 +80,11 @@ def main():
     out.mkdir(exist_ok=True)
     (out/'installed-dependencies.cdx.json').write_text(json.dumps(bom, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     (out/'dependency-licenses.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    bundle_path = root/'dist'/'zashboard-sb-bundle-packages.json'
+    report = json.loads(bundle_path.read_text(encoding='utf-8'))
+    review = bundle_license_review(rows, report)
+    (out/'bundle-license-review.json').write_text(json.dumps(review, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    bundle_path.unlink()  # build evidence stays in CI artifacts, not the served UI
     text = ['Installed npm dependency notices (includes build tools; review required).\n']
     for (name, version, filename, digest), content in sorted(notices.items()):
         text.append(f'\n===== {name}@{version} / {filename} / SHA256 {digest} =====\n{content}\n')

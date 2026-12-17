@@ -3,6 +3,32 @@ export const CORE_REPO = 'SagerNet/sing-box'
 export const PANEL_DOWNLOAD = `https://github.com/${PANEL_REPO}/releases/latest/download/dist.zip`
 export const CHECK_TTL = 24 * 60 * 60 * 1000
 export type Release = { version: string; checkedAt: number }
+export type ReleaseStatus = 'idle' | 'checking' | 'ready' | 'no-stable' | 'unavailable' | 'rate-limited' | 'error'
+export type ReleaseResult = { status: 'ready'; release: Release } | { status: 'no-stable' | 'unavailable' | 'rate-limited' | 'error' }
+
+// A latest-release 404 alone cannot distinguish a private repo from no stable release.
+// Probe only the fixed repository endpoint, without authentication, to disambiguate.
+export const fetchStableRelease = async (panel: boolean, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<ReleaseResult> => {
+  const repo = panel ? PANEL_REPO : CORE_REPO
+  const url = `https://api.github.com/repos/${repo}`
+  const options: RequestInit = { credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal, headers: { Accept: 'application/vnd.github+json' } }
+  const rateLimited = (r: Response) => r.status === 429 || (r.status === 403 && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.has('retry-after')))
+  try {
+    const response = await fetcher(`${url}/releases/latest`, options)
+    if (rateLimited(response)) return { status: 'rate-limited' }
+    if (response.status === 404) {
+      const metadata = await fetcher(url, options)
+      if (rateLimited(metadata)) return { status: 'rate-limited' }
+      if (metadata.status === 404 || metadata.status === 401 || metadata.status === 403) return { status: 'unavailable' }
+      if (!metadata.ok) return { status: 'error' }
+      const info = await metadata.json()
+      return { status: info?.private === false && typeof info.full_name === 'string' && info.full_name.toLowerCase() === repo.toLowerCase() ? 'no-stable' : 'unavailable' }
+    }
+    if (response.status === 401 || response.status === 403) return { status: 'unavailable' }
+    if (!response.ok) return { status: 'error' }
+    return { status: 'ready', release: { version: readStableRelease(await response.json(), panel), checkedAt: Date.now() } }
+  } catch { return { status: 'error' } }
+}
 
 // Stable release comparison, including currently installed prereleases.
 const parse = (value: string) => {

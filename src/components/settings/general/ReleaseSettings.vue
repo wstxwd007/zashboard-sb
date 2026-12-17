@@ -6,10 +6,17 @@
       <div>{{ $t('sbCurrentVersion') }}: {{ zashboardVersion }}</div>
       <div>{{ $t('sbLatestStable') }}: {{ panelRelease?.version || '-' }}</div>
       <div
-        v-if="panelStatus === 'error'"
-        class="text-warning"
-      >{{ $t('sbCheckFailed') }}</div>
-      <div v-else-if="panelStatus === 'ready'">{{ $t(panelUpdateAvailable ? 'sbReleaseAvailable' : 'sbNoUpdate') }}</div>
+        v-if="panelStatus === 'ready'"
+        :class="panelUpdateAvailable ? 'text-warning font-semibold' : ''"
+      >{{ $t(panelUpdateAvailable ? 'sbReleaseAvailable' : 'sbNoUpdate') }}</div>
+      <div
+        v-else-if="panelStatus !== 'idle' && panelStatus !== 'ready'"
+        :class="panelStatus === 'checking' || panelStatus === 'no-stable' ? 'opacity-70' : 'text-warning'"
+      >{{ $t(statusLabel(panelStatus)) }}</div>
+      <div
+        v-if="panelRelease"
+        class="text-xs opacity-70"
+      >{{ $t(panelStatus === 'ready' ? 'sbLastChecked' : 'sbCachedVersion') }}: {{ new Date(panelRelease.checkedAt).toLocaleString() }}</div>
       <a
         href="https://github.com/wstxwd007/zashboard-sb/releases"
         target="_blank"
@@ -62,10 +69,17 @@
       <div>{{ $t('sbCurrentVersion') }}: {{ version || '-' }}</div>
       <div>{{ $t('sbLatestStable') }}: {{ coreRelease?.version || '-' }}</div>
       <div
-        v-if="coreStatus === 'error'"
-        class="text-warning"
-      >{{ $t('sbCheckFailed') }}</div>
-      <div v-else-if="coreStatus === 'ready' && version">{{ $t(coreUpdateAvailable ? 'sbReleaseAvailable' : 'sbNoUpdate') }}</div>
+        v-if="coreStatus === 'ready' && version"
+        :class="coreUpdateAvailable ? 'text-warning font-semibold' : ''"
+      >{{ $t(coreUpdateAvailable ? 'sbReleaseAvailable' : 'sbNoUpdate') }}</div>
+      <div
+        v-else-if="coreStatus !== 'idle' && coreStatus !== 'ready'"
+        :class="coreStatus === 'checking' || coreStatus === 'no-stable' ? 'opacity-70' : 'text-warning'"
+      >{{ $t(statusLabel(coreStatus)) }}</div>
+      <div
+        v-if="coreRelease"
+        class="text-xs opacity-70"
+      >{{ $t(coreStatus === 'ready' ? 'sbLastChecked' : 'sbCachedVersion') }}: {{ new Date(coreRelease.checkedAt).toLocaleString() }}</div>
       <p>{{ $t('sbCoreManual') }}</p>
       <a
         href="https://github.com/SagerNet/sing-box/releases"
@@ -88,8 +102,12 @@
 import { ref, watch } from 'vue'
 import { activeBackend } from '@/store/setup'
 import { version, zashboardVersion } from '@/assembly/version'
-import { PANEL_DOWNLOAD } from '@/assembly/release-contract'
+import { PANEL_DOWNLOAD, type ReleaseStatus } from '@/assembly/release-contract'
 import { checkReleases, panelRelease, coreRelease, panelStatus, coreStatus, panelUpdateAvailable, coreUpdateAvailable, localPanel, requestPanelUpgrade, upgradeBusy, upgradeState, upgradePreflightFailed } from '@/assembly/release-service'
+const statusLabel = (status: ReleaseStatus) => ({
+  idle: 'sbChecking', checking: 'sbChecking', ready: 'sbNoUpdate', 'no-stable': 'sbNoStable',
+  unavailable: 'sbReleaseUnavailable', 'rate-limited': 'sbRateLimited', error: 'sbCheckFailed',
+}[status])
 const confirmedURL = ref('')
 const backupConfirmed = ref(false)
 watch(() => activeBackend.value?.uuid, () => { confirmedURL.value = ''; backupConfirmed.value = false })
