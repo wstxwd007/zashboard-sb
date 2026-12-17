@@ -1,0 +1,14 @@
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.012s
+
+OK
+{
+  "version": "1.0.0-candidate.2",
+  "files": 2,
+  "static_bytes": 81,
+  "zip_bytes": 389,
+  "js_css_html_bytes": 81,
+  "js_css_html_gzip_bytes": 112,
+  "sha256": "9273252c7d8ab56f41e2be969557f06b6c7ed6b63bb59bbec2c7736823afad7a"
+}

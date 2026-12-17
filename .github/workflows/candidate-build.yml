@@ -1,0 +1,45 @@
+name: Build sing-box static UI candidate
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main, 'candidate/**']
+permissions:
+  contents: read
+concurrency:
+  group: candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify and build
+        run: |
+          pnpm type-check
+          pnpm test:sb
+          python3 test/package-static-test.py
+          pnpm exec eslint .
+          pnpm build
+      - name: Package static UI
+        run: python3 scripts/package-static.py
+      - name: Dependency audit (report; not proof of security)
+        run: |
+          set +e
+          pnpm audit --json > artifacts/dependency-audit.json 2> artifacts/dependency-audit.stderr.txt
+          echo "$?" > artifacts/dependency-audit.exit-code.txt
+      - name: Upload verified candidate (no release or deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zashboard-sb-candidate-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30

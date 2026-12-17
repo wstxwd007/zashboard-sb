@@ -1,0 +1,19 @@
+@theme {
+  --font-SystemUI-NotoEmoji: 'NotoEmoji', system-ui;
+
+  --font-SystemUI-Twemoji: 'Twemoji', system-ui;
+}
+
+@layer utilities {
+  @font-face {
+    font-family: 'NotoEmoji';
+    src: url('/src/assets/fonts/NotoColorEmoji-flagsonly.ttf') format('truetype');
+  }
+}
+
+@layer utilities {
+  @font-face {
+    font-family: 'Twemoji';
+    src: url('/src/assets/fonts/TwemojiMozilla-flags.woff2') format('woff2');
+  }
+}

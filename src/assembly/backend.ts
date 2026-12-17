@@ -1,0 +1,53 @@
+import { supportsSingboxCapability } from './singbox-contract'
+import { activeBackend } from '@/store/setup'
+import { computed, ref } from 'vue'
+
+export enum Core { Singbox = 'singbox', Unknown = 'unknown' }
+export const core = ref<Core>(Core.Unknown)
+export const resetCore = () => { core.value = Core.Unknown }
+export const showDisplayAllFeatures = computed(() => false)
+
+export type Cap =
+  | 'coreUpgrade'
+  | 'coreRestart'
+  | 'dashboardUpgrade'
+  | 'reloadConfigs'
+  | 'updateConfigs'
+  | 'updateGeoDatabase'
+  | 'syncSettings'
+  | 'independentLatency'
+  | 'coreUpdateCheck'
+  | 'configPatch'
+  | 'modeChange'
+  | 'traceLogLevel'
+  | 'silentLogLevel'
+  | 'runtimeStats'
+  | 'latencyTest'
+  | 'proxyProviderUpdate'
+  | 'proxyProviderHealthCheck'
+  | 'ruleProviders'
+  | 'flushDNSCache'
+  | 'flushFakeIP'
+  | 'dnsQuery'
+  | 'connectionsClose'
+  | 'connectionsFilterClose'
+  | 'customTestUrl'
+  | 'nodeLatencyTest'
+  | 'metricsHistory'
+  | 'backendEvents'
+  | 'flows'
+  | 'dnsCache'
+  | 'dnsLog'
+  | 'dnsRules'
+  | 'routingTrace'
+  | 'datapath'
+  | 'runtimeSettings'
+  | 'geodataSettings'
+  | 'configSources'
+  | 'configCreate'
+  | 'configEdit'
+  | 'entryManage'
+  | 'groupConfigPatch'
+  | 'lifecycleControl'
+
+export const can = (cap: Cap) => !!activeBackend.value && core.value === Core.Singbox && supportsSingboxCapability(cap)

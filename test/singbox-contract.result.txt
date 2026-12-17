@@ -1,0 +1,74 @@
+
+> zashboard-sb@1.0.0-candidate.2 test:sb
+> node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/singbox-contract.test.mjs test/singbox-lite.test.mjs
+
+TAP version 13
+# Subtest: official sing-box version only
+ok 1 - official sing-box version only
+  ---
+  duration_ms: 0.874447
+  type: 'test'
+  ...
+# Subtest: supported 1.14.4 capabilities and fail-closed extensions
+ok 2 - supported 1.14.4 capabilities and fail-closed extensions
+  ---
+  duration_ms: 0.258279
+  type: 'test'
+  ...
+# Subtest: configuration writes allow mode only
+ok 3 - configuration writes allow mode only
+  ---
+  duration_ms: 0.149636
+  type: 'test'
+  ...
+# Subtest: socket accepts frames, ignores malformed frames, closes without reconnect
+ok 4 - socket accepts frames, ignores malformed frames, closes without reconnect
+  ---
+  duration_ms: 21.191678
+  type: 'test'
+  ...
+# Subtest: socket retry limit and backoff
+ok 5 - socket retry limit and backoff
+  ---
+  duration_ms: 0.599482
+  type: 'test'
+  ...
+# Subtest: authentication rejection does not reconnect; close cancels pending retry
+ok 6 - authentication rejection does not reconnect; close cancels pending retry
+  ---
+  duration_ms: 0.206441
+  type: 'test'
+  ...
+# Subtest: valid frame resets backoff
+ok 7 - valid frame resets backoff
+  ---
+  duration_ms: 0.334053
+  type: 'test'
+  ...
+# Subtest: globe and external UI font dependencies are removed
+ok 8 - globe and external UI font dependencies are removed
+  ---
+  duration_ms: 1.73342
+  type: 'test'
+  ...
+# Subtest: removed core controls cannot be mounted
+ok 9 - removed core controls cannot be mounted
+  ---
+  duration_ms: 1.632739
+  type: 'test'
+  ...
+# Subtest: build workflow is read-only and packaging is gated
+ok 10 - build workflow is read-only and packaging is gated
+  ---
+  duration_ms: 0.267112
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 160.308515
