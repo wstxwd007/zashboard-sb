@@ -2,7 +2,7 @@
 // The pinned official v1.14.9 interface is the reference, not GPL dashboard implementation.
 // Standard Protobuf/ConnectRPC handles all production serialization and transport.
 import type { Message } from '@bufbuild/protobuf'
-import { fileDesc, messageDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2'
+import { fileDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2'
 import type { GenMessage, GenService } from '@bufbuild/protobuf/codegenv2'
 import { file_google_protobuf_empty } from '@bufbuild/protobuf/wkt'
 import type { EmptySchema } from '@bufbuild/protobuf/wkt'
@@ -45,34 +45,34 @@ type Mode = Message<'daemon.ClashMode'> & { mode: string }
 type ModeStatus = Message<'daemon.ClashModeStatus'> & { modeList: string[]; currentMode: string }
 type LogEntry = Message<'daemon.Log.Message'> & { level: number; message: string }
 type NativeLog = Message<'daemon.Log'> & { messages: LogEntry[]; reset: boolean }
-const versionSchema: GenMessage<Version> = messageDesc(file, 0)
-const statusRequest: GenMessage<Message<'daemon.SubscribeStatusRequest'> & { interval: bigint }> = messageDesc(file, 1)
-const statusSchema: GenMessage<NativeStatus> = messageDesc(file, 2)
-const connectionsRequest: GenMessage<Message<'daemon.SubscribeConnectionsRequest'> & { interval: bigint }> = messageDesc(file, 3)
-const connectionsSchema: GenMessage<WireEvents> = messageDesc(file, 4)
-const closeRequest: GenMessage<Message<'daemon.CloseConnectionRequest'> & { id: string }> = messageDesc(file, 8)
-const groupsSchema: GenMessage<Groups> = messageDesc(file, 9)
-const outboundsSchema: GenMessage<Outbounds> = messageDesc(file, 12)
-const selectRequest: GenMessage<Message<'daemon.SelectOutboundRequest'> & { groupTag: string; outboundTag: string }> = messageDesc(file, 13)
-const urlTestRequest: GenMessage<Message<'daemon.URLTestRequest'> & { outboundTag: string }> = messageDesc(file, 14)
-const modeStatusSchema: GenMessage<ModeStatus> = messageDesc(file, 15)
-const modeSchema: GenMessage<Mode> = messageDesc(file, 16)
-const logSchema: GenMessage<NativeLog> = messageDesc(file, 17)
+type versionSchema = GenMessage<Version>
+type statusRequest = GenMessage<Message<'daemon.SubscribeStatusRequest'> & { interval: bigint }>
+type statusSchema = GenMessage<NativeStatus>
+type connectionsRequest = GenMessage<Message<'daemon.SubscribeConnectionsRequest'> & { interval: bigint }>
+type connectionsSchema = GenMessage<WireEvents>
+type closeRequest = GenMessage<Message<'daemon.CloseConnectionRequest'> & { id: string }>
+type groupsSchema = GenMessage<Groups>
+type outboundsSchema = GenMessage<Outbounds>
+type selectRequest = GenMessage<Message<'daemon.SelectOutboundRequest'> & { groupTag: string; outboundTag: string }>
+type urlTestRequest = GenMessage<Message<'daemon.URLTestRequest'> & { outboundTag: string }>
+type modeStatusSchema = GenMessage<ModeStatus>
+type modeSchema = GenMessage<Mode>
+type logSchema = GenMessage<NativeLog>
 
 const service: GenService<{
-  getVersion: { methodKind: 'unary'; input: typeof EmptySchema; output: typeof versionSchema }
-  subscribeStatus: { methodKind: 'server_streaming'; input: typeof statusRequest; output: typeof statusSchema }
-  subscribeConnections: { methodKind: 'server_streaming'; input: typeof connectionsRequest; output: typeof connectionsSchema }
-  closeConnection: { methodKind: 'unary'; input: typeof closeRequest; output: typeof EmptySchema }
+  getVersion: { methodKind: 'unary'; input: typeof EmptySchema; output: versionSchema }
+  subscribeStatus: { methodKind: 'server_streaming'; input: statusRequest; output: statusSchema }
+  subscribeConnections: { methodKind: 'server_streaming'; input: connectionsRequest; output: connectionsSchema }
+  closeConnection: { methodKind: 'unary'; input: closeRequest; output: typeof EmptySchema }
   closeAllConnections: { methodKind: 'unary'; input: typeof EmptySchema; output: typeof EmptySchema }
-  subscribeGroups: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: typeof groupsSchema }
-  subscribeOutbounds: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: typeof outboundsSchema }
-  selectOutbound: { methodKind: 'unary'; input: typeof selectRequest; output: typeof EmptySchema }
-  urlTest: { methodKind: 'unary'; input: typeof urlTestRequest; output: typeof EmptySchema }
-  getClashModeStatus: { methodKind: 'unary'; input: typeof EmptySchema; output: typeof modeStatusSchema }
-  subscribeClashMode: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: typeof modeSchema }
-  setClashMode: { methodKind: 'unary'; input: typeof modeSchema; output: typeof EmptySchema }
-  subscribeLog: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: typeof logSchema }
+  subscribeGroups: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: groupsSchema }
+  subscribeOutbounds: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: outboundsSchema }
+  selectOutbound: { methodKind: 'unary'; input: selectRequest; output: typeof EmptySchema }
+  urlTest: { methodKind: 'unary'; input: urlTestRequest; output: typeof EmptySchema }
+  getClashModeStatus: { methodKind: 'unary'; input: typeof EmptySchema; output: modeStatusSchema }
+  subscribeClashMode: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: modeSchema }
+  setClashMode: { methodKind: 'unary'; input: modeSchema; output: typeof EmptySchema }
+  subscribeLog: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: logSchema }
 }> = serviceDesc(file, 0)
 
 export const NATIVE_API_VERSION = 4
