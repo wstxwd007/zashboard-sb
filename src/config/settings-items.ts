@@ -47,31 +47,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionCurrentBackend',
       },
       {
-        key: `${SETTINGS_MENU_KEY.backend}.upgradeCore`,
-        label: 'upgradeCore',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.restartCore`,
-        label: 'restartCore',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.reloadConfigs`,
-        label: 'reloadConfigs',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.updateConfigs`,
-        label: 'updateConfigs',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.updateGeoDatabase`,
-        label: 'updateGeoDatabase',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
         key: `${SETTINGS_MENU_KEY.backend}.flushDNSCache`,
         label: 'flushDNSCache',
         section: 'settingsSectionCoreOperations',
@@ -82,46 +57,10 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionCoreOperations',
       },
       {
-        key: `${SETTINGS_MENU_KEY.backend}.flushSmartWeights`,
-        label: 'flushSmartWeights',
-        section: 'settingsSectionCoreOperations',
-      },
-      {
         key: `${SETTINGS_MENU_KEY.backend}.dnsQuery`,
         label: 'DNSQuery',
         section: 'settingsSectionDiagnostics',
         keywords: ['dns'],
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.ports`,
-        label: 'ports',
-        section: 'settingsSectionNetworkListening',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.tunMode`,
-        label: 'tunMode',
-        section: 'settingsSectionNetworkListening',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.tunStack`,
-        label: 'tunStack',
-        section: 'settingsSectionNetworkListening',
-        keywords: ['tun', 'stack', 'gvisor', 'system', 'mixed', 'mips'],
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.allowLan`,
-        label: 'allowLan',
-        section: 'settingsSectionNetworkListening',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.checkCoreUpgrade`,
-        label: 'checkCoreUpgrade',
-        section: 'settingsSectionCoreUpdates',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.backend}.autoUpgradeCore`,
-        label: 'autoUpgradeCore',
-        section: 'settingsSectionCoreUpdates',
       },
     ],
   },
@@ -240,11 +179,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       {
         key: `${SETTINGS_MENU_KEY.general}.shortcuts`,
         label: 'keyboardShortcuts',
-        section: 'settingsSectionInteraction',
-      },
-      {
-        key: `${SETTINGS_MENU_KEY.general}.displayAllFeatures`,
-        label: 'displayAllFeatures',
         section: 'settingsSectionInteraction',
       },
     ],

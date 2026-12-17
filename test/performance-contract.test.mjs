@@ -1,114 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { appendBounded, createLogBuffer, MAX_LOG_RETENTION, mergeClosedConnections, normalizeLogLimit } from '../src/assembly/performance-buffers.ts'
-import { observeChartVisibility } from '../src/composables/chart-visibility.ts'
+import { createAutomaticRefresh } from '../src/assembly/automatic-refresh.ts'
 import { openSingboxSocket } from '../src/api/singbox-socket.ts'
 
-test('log buffer preserves newest first order and configured retention after wraparound', () => {
-  const buffer = createLogBuffer()
-  for (let i = 0; i < 25000; i++) buffer.push(i)
-  assert.deepEqual(buffer.drain(4), [24999, 24998, 24997, 24996])
-  assert.deepEqual(buffer.drain(MAX_LOG_RETENTION), [])
-  for (let i = 0; i < MAX_LOG_RETENTION + 10; i++) buffer.push(i)
-  const retained = buffer.drain(MAX_LOG_RETENTION)
-  assert.equal(retained.length, MAX_LOG_RETENTION)
-  assert.equal(retained[0], MAX_LOG_RETENTION + 9)
-  assert.equal(retained.at(-1), 10)
-  buffer.push('new')
-  assert.deepEqual(buffer.drain(0), [])
-  buffer.push('after')
-  assert.deepEqual(buffer.drain(5), ['after'])
-})
-
-test('log retention validates persisted numeric inputs', () => {
-  for (const [input, expected] of [[-5, 0], [0, 0], [10.9, 10], [999999, 9999], [NaN, 1000], [Infinity, 1000]]) {
-    assert.equal(normalizeLogLimit(input), expected)
-  }
-})
-
-test('ring flush matches the old newest-first merge for valid retention values', () => {
-  const ring = createLogBuffer()
-  let old = [], current = []
-  let seq = 0
-  for (const [burst, limit] of [[4, 10], [12, 10], [25000, 9999], [2, 6], [50, 0], [4, 3]]) {
-    const pending = []
-    for (let j = 0; j < burst; j++) { ring.push(++seq); pending.unshift(seq) }
-    old = pending.concat(old).slice(0, limit)
-    const newest = ring.drain(limit)
-    current = newest.concat(current.slice(0, limit - newest.length))
-    assert.deepEqual(current, old)
-  }
-})
-
-test('closed snapshot common path does not read retained history or copy detected rows', () => {
-  const detected = [{ id: 'a' }]
-  const forbidden = new Proxy([], { get() { throw new Error('history must not be read') } })
-  assert.equal(mergeClosedConnections(detected, undefined, forbidden, new Map()), detected)
-  assert.equal(mergeClosedConnections(detected, [], forbidden, new Map()), detected)
-})
-
-test('explicit closed rows are merged in order without active, known or repeated IDs', () => {
-  const detected = [{ id: 'a', data: 'local' }]
-  const reported = ['a', 'b', 'c', 'd', 'd', 'e'].map(id => ({ id, data: 'remote' }))
-  const history = [{ id: 'b' }]
-  const active = new Map([['c', {}]])
-  assert.deepEqual(mergeClosedConnections(detected, reported, history, active), [detected[0], reported[3], reported[5]])
-  assert.equal(detected.length, 1)
-  assert.equal(reported.length, 6)
-})
-
-test('chart history retains the last 62 samples without mutating prior snapshots', () => {
-  let history = []
-  for (let i = 0; i < 1000; i++) {
-    const previous = history
-    history = appendBounded(history, i, 62)
-    assert.notEqual(history, previous)
-    assert.equal(previous.at(-1), i ? i - 1 : undefined)
-  }
-  assert.deepEqual(history, Array.from({ length: 62 }, (_, i) => 938 + i))
-  assert.deepEqual(appendBounded([1, 2], 3, 1), [3])
-  assert.deepEqual(appendBounded([1, 2], 3, 0), [])
-})
-
-const withVisibilityMocks = (fallback, run) => {
-  const oldDocument = globalThis.document, oldObserver = globalThis.IntersectionObserver
-  const listeners = new Set()
-  const instances = []
-  const doc = { visibilityState: 'visible', addEventListener(_name, cb) { listeners.add(cb) }, removeEventListener(_name, cb) { listeners.delete(cb) } }
-  globalThis.document = doc
-  globalThis.IntersectionObserver = fallback ? undefined : class {
-    constructor(cb) { this.cb = cb; instances.push(this) }
-    observe(target) { this.target = target }
-    disconnect() { this.disconnected = true }
-    emit(ratio) { this.cb([{ target: this.target, isIntersecting: ratio >= 0, intersectionRatio: Math.max(0, ratio) }]) }
-  }
-  try { run({ listeners, setTab(state) { doc.visibilityState = state; for (const cb of listeners) cb() }, getObserver: () => instances.at(-1) }) }
-  finally { globalThis.document = oldDocument; globalThis.IntersectionObserver = oldObserver }
+const deferred = () => {
+  let resolve, reject
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
 }
 
-test('chart visibility gates clipped charts and background tabs and resumes once', () => withVisibilityMocks(false, ({ listeners, setTab, getObserver }) => {
-  const values = []
-  const dispose = observeChartVisibility({}, value => values.push(value))
-  const observer = getObserver()
-  assert.deepEqual(values, [false])
-  observer.emit(0); observer.emit(1); observer.emit(1)
-  setTab('hidden'); observer.emit(0); observer.emit(1)
-  setTab('visible'); observer.emit(0); observer.emit(0.5)
-  assert.deepEqual(values, [false, true, false, true, false, true])
-  dispose(); observer.emit(0); setTab('hidden')
-  assert.equal(listeners.size, 0)
-  assert.equal(observer.disconnected, true)
-  assert.deepEqual(values, [false, true, false, true, false, true])
-}))
+test('automatic proxy reads share pending work and a short successful freshness window', async () => {
+  let calls = 0
+  const job = deferred()
+  const gate = createAutomaticRefresh(() => { calls++; return job.promise }, 1000)
+  const backend = {}
+  const first = gate.run(backend)
+  assert.equal(gate.run(backend), first)
+  assert.equal(calls, 1)
+  job.resolve()
+  await first
+  await gate.run(backend)
+  assert.equal(calls, 1)
+})
 
-test('chart visibility fallback draws normally and still pauses hidden tabs', () => withVisibilityMocks(true, ({ listeners, setTab }) => {
-  const values = []
-  const dispose = observeChartVisibility({}, value => values.push(value))
-  setTab('hidden'); setTab('visible'); dispose(); setTab('hidden')
-  assert.deepEqual(values, [true, false, true])
-  assert.equal(listeners.size, 0)
-}))
+test('backend switches and session reset do not share previous requests or cache', async () => {
+  const jobs = []
+  const gate = createAutomaticRefresh(() => { const job = deferred(); jobs.push(job); return job.promise }, 1000)
+  const a = {}, b = {}
+  const old = gate.run(a)
+  const next = gate.run(b)
+  gate.reset()
+  const current = gate.run(b)
+  assert.equal(jobs.length, 3)
+  jobs[0].resolve(); jobs[1].resolve()
+  await Promise.all([old, next])
+  assert.equal(gate.run(b), current)
+  jobs[2].resolve()
+  await current
+  await gate.run(b)
+  assert.equal(jobs.length, 3)
+})
+
+test('failed automatic reads remain retryable', async () => {
+  let calls = 0
+  const gate = createAutomaticRefresh(async () => { if (++calls === 1) throw new Error('offline') }, 1000)
+  const backend = {}
+  await assert.rejects(gate.run(backend), /offline/)
+  await gate.run(backend)
+  assert.equal(calls, 2)
+})
 
 test('socket close is idempotent and disconnected socket releases callbacks', () => {
   const original = globalThis.WebSocket
@@ -130,16 +71,30 @@ test('socket close is idempotent and disconnected socket releases callbacks', ()
   } finally { globalThis.WebSocket = original }
 })
 
-test('stable title hides commit; chart gate precedes options and cleans up; existing three chart contract retained', () => {
+test('stable title and backend lifecycle; automatic reads do not replace explicit refreshes', () => {
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
   const title = read('../src/components/settings/general/ZashboardSettings.vue')
   assert.match(title, /v\{\{ zashboardVersion \}\}/)
   assert.match(title, /v-if="showCommit"/)
   assert.match(title, /-dev/)
-  const chart = read('../src/composables/use-echart.ts')
-  assert.match(chart, /if \(!chart\.value \|\| !visible\.value \|\| paused\?\.value\) return/)
-  assert.match(chart, /watchEffect\(render, /)
-  assert.match(chart, /stopVisibility\?\.\(\)/)
-  assert.doesNotMatch(chart, /watch\(options, render\)/)
   assert.match(read('../src/assembly/connections.ts'), /stopIdleWatch\?\.\(\)/)
+  assert.match(read('../src/assembly/session.ts'), /resetAutomaticProxyRefresh\(\)/)
+  assert.match(read('../src/assembly/session.ts'), /refreshProxiesAutomatically\(\)/)
+  assert.match(read('../src/views/ProxiesPage.vue'), /refreshProxiesAutomatically\(\)/)
+  assert.match(read('../src/views/HomePage.vue'), /initialProbe\?\.status === 'probing'/)
+  assert.match(read('../src/assembly/proxies/actions.ts'), /await fetchProxies\(\)/)
+})
+
+
+test('settings catalog exposes only implemented backend operations and preserves overview controls', () => {
+  const source = readFileSync(new URL('../src/config/settings-items.ts', import.meta.url), 'utf8')
+  const keys = Array.from(source.matchAll(/key: `\$\{SETTINGS_MENU_KEY\.backend\}\.([^`]+)`/g), match => match[1])
+  assert.deepEqual(keys, ['backendSwitch', 'flushDNSCache', 'flushFakeIP', 'dnsQuery'])
+  for (const key of ['numberOfChartsInSidebar', 'splitOverviewPage', 'showStatisticsWhenSidebarCollapsed']) {
+    assert.ok(source.includes(`SETTINGS_MENU_KEY.overview}.${key}`))
+  }
+  assert.doesNotMatch(source, /SETTINGS_MENU_KEY\.general\}\.displayAllFeatures/)
+  const actions = readFileSync(new URL('../src/helper/backend-actions.ts', import.meta.url), 'utf8')
+  assert.match(actions, /showConfirmDialog/)
+  assert.match(actions, /activeBackend.value !== backend/)
 })

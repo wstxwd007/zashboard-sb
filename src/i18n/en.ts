@@ -23,7 +23,8 @@ const en = {
   sbUpgradeVerified: "Installed version verified. Refresh the dashboard.",
   sbRefreshPanel: "Refresh dashboard",
   sbCoreRelease: "sing-box core",
-  sbCoreManual: "Update the core through your container host. This dashboard never modifies the core.",
+  sbCoreManual: 'Update sing-box using your installation method (package manager, binary or container image). This dashboard never modifies the core.',
+  sbConfirmFlushFakeIP: 'Clear FakeIP mappings? This can disrupt active connections.',
   sbCheckUpdates: "Check updates",
 
   setup: 'Setup',

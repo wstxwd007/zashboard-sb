@@ -12,8 +12,6 @@ export const zashboardVersion = ref(__APP_VERSION__)
 export type BackendProbe = { uuid: string; status: 'probing' | 'connected' | 'failed'; latency: number; message: string }
 export const backendProbe = ref<BackendProbe>()
 export const coreBrand = computed(() => ({ logo: SingBoxLogo, url: 'https://github.com/SagerNet/sing-box' }))
-export const restartCore = () => driver().system.restartCore()
-export const upgradeCore = (channel: 'release' | 'alpha' | 'auto') => driver().system.upgradeCore(channel)
 let generation = 0
 const probeBackendVersion = async (backend: Backend, token: number) => {
   const start = Date.now()

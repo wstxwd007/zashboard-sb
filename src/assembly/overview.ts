@@ -1,8 +1,7 @@
-import { ref, shallowRef, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { can } from './backend'
 import { activeConnections, downloadTotal, uploadTotal } from './connections'
 import { driver } from './driver'
-import { appendBounded } from './performance-buffers'
 
 const trafficStream = () => driver().metrics.traffic()
 
@@ -18,9 +17,6 @@ export const timeSaved = 60
 const bufferPoints = 2
 const savedPoints = timeSaved + bufferPoints
 
-const appendHistory = (history: HistoryPoint[], timestamp: number, value: number): HistoryPoint[] =>
-  appendBounded(history, { name: timestamp, value: [timestamp, value] }, savedPoints)
-
 const makeInitValue = (): HistoryPoint[] => {
   const now = Date.now()
 
@@ -32,13 +28,13 @@ const makeInitValue = (): HistoryPoint[] => {
 }
 
 export const memory = ref<number>(0)
-export const memoryHistory = shallowRef(makeInitValue())
-export const connectionsHistory = shallowRef(makeInitValue())
+export const memoryHistory = ref(makeInitValue())
+export const connectionsHistory = ref(makeInitValue())
 
 export const downloadSpeed = ref<number>(0)
 export const uploadSpeed = ref<number>(0)
-export const downloadSpeedHistory = shallowRef(makeInitValue())
-export const uploadSpeedHistory = shallowRef(makeInitValue())
+export const downloadSpeedHistory = ref(makeInitValue())
+export const uploadSpeedHistory = ref(makeInitValue())
 
 let cancel: (() => void) | undefined
 
@@ -83,12 +79,17 @@ export const initSatistic = () => {
       }
 
       memory.value = data.inuse
-      memoryHistory.value = appendHistory(memoryHistory.value, timestamp, data.inuse)
-      connectionsHistory.value = appendHistory(
-        connectionsHistory.value,
-        timestamp,
-        activeConnections.value.length,
-      )
+      memoryHistory.value.push({
+        value: [timestamp, data.inuse],
+        name: timestamp,
+      })
+      connectionsHistory.value.push({
+        value: [timestamp, activeConnections.value.length],
+        name: timestamp,
+      })
+
+      memoryHistory.value = memoryHistory.value.slice(-1 * savedPoints)
+      connectionsHistory.value = connectionsHistory.value.slice(-1 * savedPoints)
     },
   )
 
@@ -107,8 +108,17 @@ export const initSatistic = () => {
         uploadTotal.value = data.upTotal
       }
 
-      downloadSpeedHistory.value = appendHistory(downloadSpeedHistory.value, timestamp, data.down)
-      uploadSpeedHistory.value = appendHistory(uploadSpeedHistory.value, timestamp, data.up)
+      downloadSpeedHistory.value.push({
+        value: [timestamp, data.down],
+        name: timestamp,
+      })
+      uploadSpeedHistory.value.push({
+        value: [timestamp, data.up],
+        name: timestamp,
+      })
+
+      downloadSpeedHistory.value = downloadSpeedHistory.value.slice(-1 * savedPoints)
+      uploadSpeedHistory.value = uploadSpeedHistory.value.slice(-1 * savedPoints)
     },
   )
 

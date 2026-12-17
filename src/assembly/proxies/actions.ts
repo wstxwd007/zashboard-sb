@@ -1,3 +1,4 @@
+import { createAutomaticRefresh } from '@/assembly/automatic-refresh'
 import { core, Core } from '@/assembly/backend'
 import { activeBackend } from '@/store/setup'
 import { activeConnections, connectionAccessor, disconnectById } from '@/assembly/connections'
@@ -6,7 +7,7 @@ import { GLOBAL, IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE } from '@/constant'
 import { notifyRequestError } from '@/helper/request-error'
 import { automaticDisconnection, iconReflectList, IPv6test } from '@/store/settings'
 
-import type { Proxy } from '@/types'
+import type { Backend, Proxy } from '@/types'
 import { last } from 'lodash'
 import { IPv6Map, proxyGroupList, proxyMap, proxyProviederList } from './state'
 
@@ -79,6 +80,16 @@ export const fetchProxies = async () => {
 
 }
 
+const autoRefresh = createAutomaticRefresh<Backend>(fetchProxies, 1000)
+export const resetAutomaticProxyRefresh = () => {
+  fetchTime++
+  autoRefresh.reset()
+}
+export const refreshProxiesAutomatically = () => {
+  const backend = activeBackend.value
+  return core.value === Core.Singbox && backend ? autoRefresh.run(backend) : Promise.resolve()
+}
+
 export const handlerProxySelect = async (proxyGroupName: string, proxyName: string) => {
   try {
     const proxyGroup = proxyMap.value[proxyGroupName]
@@ -108,5 +119,3 @@ export const updateProxyProvider = (name: string) => driver().proxies.updateProv
 export const proxyProviderHealthCheck = (name: string) => driver().proxies.healthCheckProvider(name)
 
 export const fetchSmartWeights = () => driver().proxies.fetchSmartWeights()
-
-export const flushSmartGroupWeights = () => driver().proxies.flushSmartWeights()

@@ -25,7 +25,8 @@ const zh: LANG_MESSAGE = {
   sbUpgradeVerified: "已验证安装版本，请刷新面板。",
   sbRefreshPanel: "刷新面板",
   sbCoreRelease: "sing-box 内核",
-  sbCoreManual: "请通过宿主机更新容器镜像；本面板不会修改内核。",
+  sbCoreManual: '请按你的安装方式更新 sing-box（软件包、二进制或容器镜像）；本面板不会修改内核。',
+  sbConfirmFlushFakeIP: '确定清空 FakeIP 映射？此操作可能影响现有连接。',
   sbCheckUpdates: "检查更新",
 
   setup: '配置',

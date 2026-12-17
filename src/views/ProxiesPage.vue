@@ -55,7 +55,7 @@ import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen } from '@/helper/utils'
-import { fetchProxies } from '@/assembly/proxies'
+import { refreshProxiesAutomatically } from '@/assembly/proxies'
 import { disableProxiesPageTextSelect, twoColumnProxyGroup } from '@/store/settings'
 import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folders'
 import { useResizeObserver, useSessionStorage } from '@vueuse/core'
@@ -234,7 +234,7 @@ onMounted(() => {
     restoreScrollPosition()
   })
   setTimeout(() => {
-    fetchProxies()
+    void refreshProxiesAutomatically().catch(() => {})
   })
 })
 

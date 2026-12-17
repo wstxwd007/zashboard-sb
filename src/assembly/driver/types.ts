@@ -99,9 +99,6 @@ export interface SystemDriver {
     authenticate?: boolean,
   ): Promise<ProbeResult>
   fetchVersion(): Promise<string>
-  upgradeCore(channel: 'release' | 'alpha' | 'auto'): Promise<void>
-  restartCore(): Promise<void>
-  upgradeUI(): Promise<void>
   getStorage(): Promise<Record<string, unknown>>
   setStorage(value: Record<string, string>): Promise<void>
   deleteStorage(): Promise<void>
@@ -127,7 +124,6 @@ export interface ProxiesDriver {
   updateProvider(name: string): Promise<void>
   healthCheckProvider(name: string): Promise<void>
   fetchSmartWeights(): Promise<Record<string, NodeRank[]>>
-  flushSmartWeights(): Promise<void>
 }
 
 export interface RulesDriver {
@@ -139,9 +135,6 @@ export interface RulesDriver {
 export interface ConfigDriver {
   fetch(): Promise<Config>
   patch(config: Record<string, string | boolean | object | number>): Promise<void>
-  reload(): Promise<void>
-  load(config: { path?: string; payload?: string }, force?: boolean): Promise<void>
-  updateGeoData(): Promise<void>
   flushFakeIP(): Promise<void>
   flushDNSCache(): Promise<void>
   queryDNS(params: { name: string; type: string }): Promise<DNSQuery>

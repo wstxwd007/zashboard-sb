@@ -150,29 +150,11 @@
         />
       </SettingItem>
       <KeyboardShortcutsSettings v-if="!isMiddleScreen" />
-      <SettingItem
-        :setting-key="k.displayAllFeatures"
-        :when="showDisplayAllFeatures"
-      >
-        <div class="setting-item-label">
-          {{ $t('displayAllFeatures') }}
-          <QuestionMarkCircleIcon
-            class="h-4 w-4 cursor-pointer"
-            @mouseenter="showTip($event, $t('displayAllFeaturesTip'))"
-          />
-        </div>
-        <input
-          v-model="displayAllFeatures"
-          type="checkbox"
-          class="toggle"
-        />
-      </SettingItem>
     </div>
   </template>
 </template>
 
 <script setup lang="ts">
-import { showDisplayAllFeatures } from '@/assembly/backend'
 import DashboardSettings from '@/components/common/DashboardSettings.vue'
 import SelectInput from '@/components/common/SelectInput.vue'
 import TextInput from '@/components/common/TextInput.vue'
@@ -188,7 +170,6 @@ import {
   autoDisconnectIdleUDP,
   autoDisconnectIdleUDPTime,
   disablePullToRefresh,
-  displayAllFeatures,
   geoipASNDatabaseURL,
   geoipCountryDatabaseURL,
   IPInfoAPI,
@@ -214,7 +195,6 @@ const isVisibleSwipeInPages = useIsSettingVisible(k.swipeInPages)
 const isVisibleSwipeInTabs = useIsSettingVisible(k.swipeInTabs)
 const isVisibleDisablePullToRefresh = useIsSettingVisible(k.disablePullToRefresh)
 const isVisibleShortcuts = useIsSettingVisible(k.keyboardShortcuts)
-const isVisibleDisplayAllFeatures = useIsSettingVisible(k.displayAllFeatures)
 
 const hasVisibleApplicationItems = computed(
   () =>
@@ -236,8 +216,7 @@ const hasVisibleInteractionItems = computed(
         isVisibleSwipeInPages.value ||
         (swipeInPages.value && isVisibleSwipeInTabs.value) ||
         isVisibleDisablePullToRefresh.value)) ||
-    (!isMiddleScreen.value && isVisibleShortcuts.value) ||
-    (showDisplayAllFeatures.value && isVisibleDisplayAllFeatures.value),
+    (!isMiddleScreen.value && isVisibleShortcuts.value),
 )
 
 </script>

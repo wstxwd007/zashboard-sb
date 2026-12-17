@@ -25,7 +25,8 @@ const zhTW: LANG_MESSAGE = {
   sbUpgradeVerified: "已驗證安裝版本，請重新整理面板。",
   sbRefreshPanel: "重新整理面板",
   sbCoreRelease: "sing-box 核心",
-  sbCoreManual: "請透過宿主機更新容器映像；本面板不會修改核心。",
+  sbCoreManual: '請依你的安裝方式更新 sing-box（套件、二進位或容器映像）；本面板不會修改核心。',
+  sbConfirmFlushFakeIP: '確定清空 FakeIP 映射？此操作可能影響現有連線。',
   sbCheckUpdates: "檢查更新",
 
   setup: '配置',

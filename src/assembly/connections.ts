@@ -9,7 +9,6 @@ import dayjs from 'dayjs'
 import * as ipaddr from 'ipaddr.js'
 import { ref, shallowRef, watch } from 'vue'
 import { driver, type ConnectionAccessor, type ConnectionsFilter } from './driver'
-import { mergeClosedConnections } from './performance-buffers'
 
 export type ConnectionDisplayOptions = {
   mode: 'card' | 'table'
@@ -74,11 +73,12 @@ export const initConnections = () => {
 
     activeConnections.value = active
 
-    const batch = mergeClosedConnections(
-      closed,
-      payload.closed as Connection[] | undefined,
-      closedConnections.value,
-      currentMap,
+    const known = new Set(closedConnections.value.map((connection) => connection.id))
+    const reported = (payload.closed ?? []).filter(
+      (connection) => !known.has(connection.id) && !currentMap.has(connection.id),
+    ) as Connection[]
+    const batch = closed.concat(
+      reported.filter((connection) => !closed.some((item) => item.id === connection.id)),
     )
 
     if (batch.length > 0) {

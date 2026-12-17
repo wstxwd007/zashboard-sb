@@ -13,14 +13,12 @@
     "lint": "eslint . --fix",
     "prepare": "husky",
     "preview": "vite preview",
-    "test:perf:browser": "node test/performance-browser.mjs",
-    "test:perf:micro": "node --experimental-strip-types --disable-warning=ExperimentalWarning test/performance-micro.mjs",
     "test:bench": "node test/bench.mjs",
     "test:mock": "node test/mock-server.mjs",
     "test:setup": "node test/setup.mjs",
     "test:verify": "node test/verify.mjs",
     "type-check": "vue-tsc --build --force",
-    "test:sb": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/singbox-contract.test.mjs test/singbox-lite.test.mjs test/candidate4.test.mjs test/release-contract.test.mjs test/performance-contract.test.mjs",
+    "test:sb": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/singbox-contract.test.mjs test/singbox-lite.test.mjs test/candidate4.test.mjs test/release-contract.test.mjs test/performance-contract.test.mjs test/native-api-contract.test.mjs test/native-ownership.test.mjs",
     "package:sb": "python3 scripts/package-static.py"
   },
   "dependencies": {

@@ -8,7 +8,6 @@ import { throttle } from 'lodash'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { can, core, Core } from './backend'
 import { driver } from './driver'
-import { createLogBuffer, normalizeLogLimit } from './performance-buffers'
 
 export const logs = shallowRef<LogWithSeq[]>([])
 export const isPaused = ref(false)
@@ -55,13 +54,12 @@ export const initLogs = () => {
   stopLogs()
 
   let seq = 1
-  const pending = createLogBuffer<LogWithSeq>()
+  let pending: LogWithSeq[] = []
   let matchers = createSourceIPMatchers()
 
   const flush = throttle(() => {
-    const limit = normalizeLogLimit(logRetentionLimit.value)
-    const newest = pending.drain(limit)
-    logs.value = newest.concat(logs.value.slice(0, limit - newest.length))
+    logs.value = pending.concat(logs.value).slice(0, logRetentionLimit.value)
+    pending = []
   }, 500)
 
   const stopWatch = watch(
@@ -82,7 +80,7 @@ export const initLogs = () => {
         payload = payload.replace(regex, label)
       }
 
-      pending.push({
+      pending.unshift({
         ...data,
         payload,
         time: dayjs().format('HH:mm:ss'),

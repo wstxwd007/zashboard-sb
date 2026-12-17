@@ -139,9 +139,6 @@ export const singboxDriver: Driver = {
   system: {
     probe: (backend, timeout, signal) => probeClashChannel(backend, timeout, signal),
     fetchVersion: async () => (await fetchClashVersion()).data?.version || '',
-    upgradeCore: unsupported,
-    restartCore: unsupported,
-    upgradeUI: unsupported,
     getStorage: unsupported,
     setStorage: unsupported,
     deleteStorage: unsupported,
@@ -171,7 +168,6 @@ export const singboxDriver: Driver = {
     updateProvider: unsupported,
     healthCheckProvider: unsupported,
     fetchSmartWeights: unsupported,
-    flushSmartWeights: unsupported,
   },
 
   rules: {
@@ -198,9 +194,6 @@ export const singboxDriver: Driver = {
     fetch: async () => (await getConfigsAPI()).data,
     patch: (config) => isModePatch(config)
       ? done(patchConfigsAPI({ mode: config.mode })) : unsupported(),
-    reload: unsupported,
-    load: unsupported,
-    updateGeoData: unsupported,
     flushFakeIP: () => done(flushFakeIPAPI()),
     flushDNSCache: () => done(flushDNSCacheAPI()),
     queryDNS: async (params) => (await queryDNSAPI(params)).data,

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zashboard-SB Native API Lab</title>
+  <style>body{max-width:760px;margin:2rem auto;padding:0 1rem;font:16px system-ui;color:#22303c;background:#f7fafb}label{display:block;margin:1rem 0}input{display:block;width:100%;box-sizing:border-box;padding:.6rem;font:inherit}button{padding:.6rem 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;padding:1rem;border:1px solid #ccd7de}small{color:#536471}</style>
+</head>
+<body>
+  <h1>Native API 只读验证</h1>
+  <p>仅调用 GetVersion 与 SubscribeStatus，采集三个样本后立即取消。不会更新配置、切换节点或修改内核。密钥不保存。</p>
+  <label>API 基础地址（不含 /dashboard/）<input id="base" type="url" placeholder="http://127.0.0.1:9091" autocomplete="off"></label>
+  <label>API 密钥<input id="secret" type="password" autocomplete="off"></label>
+  <button id="run">开始只读测试</button> <button id="stop" disabled>取消</button>
+  <p><small>页面来源须被 Native API 的 CORS 规则允许；HTTP/HTTPS、PNA 和浏览器限制均可能影响结果。仅用于研发环境。</small></p>
+  <pre id="result">未执行</pre>
+  <script type="module" src="browser.mjs"></script>
+</body>
+</html>

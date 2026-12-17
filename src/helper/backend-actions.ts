@@ -1,4 +1,6 @@
 import { can } from '@/assembly/backend'
+import { showConfirmDialog } from '@/helper/confirm-dialog'
+import { i18n } from '@/i18n'
 import { flushDNSCache, flushFakeIP } from '@/assembly/config'
 import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
 import { notifyActionPending, showNotification } from '@/helper/notification'
@@ -21,6 +23,7 @@ export type BackendAction = {
 
 const isDNSCacheFlushing = ref(false)
 const isFakeIPFlushing = ref(false)
+const isFakeIPConfirming = ref(false)
 
 const runOnce = async (
   label: string,
@@ -67,9 +70,20 @@ export const backendActions = computed<BackendAction[]>(() => {
       key: k.flushFakeIP,
       label: 'flushFakeIP',
       icon: TrashIcon,
-      running: isFakeIPFlushing.value,
-      opensModal: false,
-      run: () => runOnce('flushFakeIP', isFakeIPFlushing, flushFakeIP, 'flushFakeIPSuccess'),
+      running: isFakeIPFlushing.value || isFakeIPConfirming.value,
+      opensModal: true,
+      run: async () => {
+        if (isFakeIPConfirming.value || isFakeIPFlushing.value) return
+        const backend = activeBackend.value
+        isFakeIPConfirming.value = true
+        try {
+          const result = await showConfirmDialog({ message: i18n.global.t('sbConfirmFlushFakeIP') })
+          if (!result.confirmed || activeBackend.value !== backend || !can('flushFakeIP')) return
+          await runOnce('flushFakeIP', isFakeIPFlushing, flushFakeIP, 'flushFakeIPSuccess')
+        } finally {
+          isFakeIPConfirming.value = false
+        }
+      },
     })
   }
 

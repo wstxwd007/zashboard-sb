@@ -5,20 +5,21 @@ import { fetchConfigs, configs, defaultConfig } from './config'
 import { initConnections, stopConnections } from './connections'
 import { initLogs, stopLogs } from './logs'
 import { initSatistic, stopSatistic } from './overview'
-import { dashboardLatencyResults, fetchProxies, proxyMap, proxyGroupList, proxyProviederList } from './proxies'
+import { dashboardLatencyResults, refreshProxiesAutomatically, resetAutomaticProxyRefresh, proxyMap, proxyGroupList, proxyProviederList } from './proxies'
 import { fetchRules, rules, ruleProviderList } from './rules'
 import { probeActiveBackend } from './version'
 let generation = 0
 export const startBackendSession = async () => {
   const token = ++generation
   dashboardLatencyResults.reset()
+  resetAutomaticProxyRefresh()
   stopConnections(); stopLogs(); stopSatistic()
   configs.value = { ...defaultConfig }; proxyMap.value = {}; proxyGroupList.value = []; proxyProviederList.value = []
   rules.value = []; ruleProviderList.value = []
   await probeActiveBackend()
   if (token !== generation || !activeBackend.value || core.value !== Core.Singbox) return
   void fetchConfigs().catch(() => {})
-  void fetchProxies().catch(() => {})
+  void refreshProxiesAutomatically().catch(() => {})
   void fetchRules().catch(() => {})
   initConnections(); initLogs(); initSatistic()
 }

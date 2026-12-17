@@ -92,9 +92,10 @@ import { useSwipeRouter } from '@/composables/use-swipe-router'
 import { ROUTE_ICON_MAP, ROUTE_NAME } from '@/constant'
 import { renderRoutes } from '@/helper'
 import { isMiddleScreen } from '@/helper/utils'
-import { fetchProxies } from '@/assembly/proxies'
+import { refreshProxiesAutomatically } from '@/assembly/proxies'
+import { backendProbe } from '@/assembly/version'
 import { isSidebarCollapsed } from '@/store/settings'
-import { activeBackend, activeUuid } from '@/store/setup'
+import { activeBackend } from '@/store/setup'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
 import { ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
@@ -135,26 +136,30 @@ watch(
 )
 
 const documentVisible = useDocumentVisibility()
+let foregroundProbe: { backend: NonNullable<typeof activeBackend.value> } | undefined
 
-watch(
-  documentVisible,
-  async () => {
-    if (!activeBackend.value || documentVisible.value !== 'visible') return
-
-    const uuid = activeBackend.value.uuid
-
-    if (await isBackendAvailable(activeBackend.value)) return
-    if (uuid === activeUuid.value) startBackendSession()
-  },
-  {
-    immediate: true,
-  },
-)
-
-watch(documentVisible, () => {
+// Session startup already probes /version. Only probe on a real foreground transition.
+watch(documentVisible, async () => {
   if (documentVisible.value !== 'visible') return
-  fetchProxies()
   void checkReleases()
+
+  const backend = activeBackend.value
+  const initialProbe = backendProbe.value
+  if (!backend || foregroundProbe?.backend === backend || initialProbe?.status === 'probing') return
+
+  const request = { backend }
+  foregroundProbe = request
+  try {
+    const available = await isBackendAvailable(backend)
+    if (activeBackend.value !== backend || backendProbe.value !== initialProbe) return
+    if (available && initialProbe?.status === 'connected') {
+      void refreshProxiesAutomatically().catch(() => {})
+    } else {
+      void startBackendSession()
+    }
+  } finally {
+    if (foregroundProbe === request) foregroundProbe = undefined
+  }
 })
 
 void checkReleases()
