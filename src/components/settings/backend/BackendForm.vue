@@ -85,6 +85,10 @@
           <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.connections" />
           {{ $t('sbNativeConnectionsPreview') }}
         </label>
+        <label class="flex items-start gap-2 text-xs">
+          <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.logs" />
+          {{ $t('sbNativeLogsPreview') }}
+        </label>
       </template>
     </div>
   </div>

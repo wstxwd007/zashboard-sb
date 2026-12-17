@@ -93,20 +93,21 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
       const backend = {
         uuid: 'native-browser-test', type: 'clash', protocol: 'http', host: '127.0.0.1',
         port: String(clashPort), secondaryPath: '', label: 'Local test', password: clashSecret,
-        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'fallback' ? 'wrong-test-secret' : secret, paired: true, connections: mode === 'native-connections' } } : {}),
+        ...(mode !== 'clash' ? { nativeMetrics: { endpoint: base, secret: mode === 'fallback' ? 'wrong-test-secret' : secret, paired: true, connections: mode === 'native-connections', logs: mode === 'native-connections' } } : {}),
       }
       try {
         await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
           if (location.origin !== ${JSON.stringify(origin)}) return
           localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([backend]))})
           localStorage.setItem('setup/active-uuid', 'native-browser-test')
-          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0 }
+          window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0, nativeLogs: 0, clashLogs: 0 }
           const originalFetch = window.fetch
           window.fetch = function(input, init) {
             const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href)
             if (url.pathname.endsWith('/SubscribeStatus')) window.__zsbRequests.status++
             if (url.pathname.endsWith('/SubscribeConnections')) window.__zsbRequests.nativeConnections++
             if (url.pathname.endsWith('/CloseConnection')) window.__zsbRequests.closeNative++
+            if (url.pathname.endsWith('/SubscribeLog')) window.__zsbRequests.nativeLogs++
             return originalFetch.call(this, input, init)
           }
           const originalOpen = XMLHttpRequest.prototype.open
@@ -118,6 +119,7 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
           window.WebSocket = class extends OriginalWebSocket {
             constructor(...args) {
               const path = new URL(args[0], location.href).pathname
+              if (path.endsWith('/logs')) window.__zsbRequests.clashLogs++
               for (const key of ['traffic', 'memory', 'connections']) {
                 if (path.endsWith('/' + key)) window.__zsbRequests[key]++
               }
@@ -154,7 +156,18 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
           assert.equal(counts.memory, 1)
         }
         console.log('PASS browser mode ' + mode + ': ' + JSON.stringify(counts))
-        if (mode === 'native-connections') await testConnectionTraffic(page, proxyPort)
+        if (mode === 'native-connections') {
+          assert.equal(counts.nativeLogs, 1)
+          assert.equal(counts.clashLogs, 0)
+          await testConnectionTraffic(page, proxyPort)
+          await page.evaluate("location.hash = '#/logs'")
+          const logsReady = await waitFor(() => page.evaluate("document.querySelector('[data-native-logs]')?.dataset.nativeLogs === 'connected' && document.body.innerText.includes('test-in')"), { timeout: 15000 })
+          assert.notEqual(logsReady, null, 'Real native proxy log not rendered')
+          console.log('PASS browser Native log stream and real traffic log')
+        } else {
+          assert.equal(counts.nativeLogs, 0)
+          assert.equal(counts.clashLogs, 1)
+        }
       } finally {
         await page.close()
       }

@@ -8,9 +8,12 @@ import { throttle } from 'lodash'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { can, core, Core } from './backend'
 import { driver } from './driver'
+import { nativeLogClient } from './driver/native-metrics'
+import { nativeLogView } from './driver/native-log-view'
 
 export const logs = shallowRef<LogWithSeq[]>([])
 export const isPaused = ref(false)
+export const nativeLogsState = ref<'idle' | 'connecting' | 'connected' | 'failed' | 'silent'>('idle')
 export const logLevel = useStorage<string>('config/log-level', LOG_LEVEL.Info)
 
 export const supportedLogLevels = computed(() => {
@@ -68,7 +71,7 @@ export const initLogs = () => {
     { deep: true },
   )
 
-  const subscription = driver().logs.subscribe(logLevel.value, (batch: Log[]) => {
+  const consume = (batch: Log[]) => {
     for (const data of batch) {
       if (isPaused.value) {
         seq++
@@ -88,8 +91,40 @@ export const initLogs = () => {
       })
     }
 
+    // Bound the pending buffer as well as the visible retention window.
+    if (pending.length > logRetentionLimit.value) pending = pending.slice(0, logRetentionLimit.value)
     flush()
-  })
+  }
+
+  const native = nativeLogClient()
+  if (native) {
+    const controller = new AbortController()
+    const threshold = logLevel.value
+    nativeLogsState.value = threshold === LOG_LEVEL.Silent ? 'silent' : 'connecting'
+    cancel = () => { controller.abort(); stopWatch(); flush.cancel() }
+    if (threshold === LOG_LEVEL.Silent) return
+    void (async () => {
+      try {
+        let initialized = false
+        for await (const batch of native.logs(controller.signal)) {
+          if (controller.signal.aborted) return
+          if (!initialized && !batch.reset) throw new Error('Native log initial reset missing')
+          if (batch.reset) { flush.cancel(); pending = []; logs.value = []; seq = 1 }
+          initialized = true
+          nativeLogsState.value = 'connected'
+          consume(batch.messages.flatMap(message => {
+            const view = nativeLogView(message, threshold)
+            return view ? [view] : []
+          }))
+        }
+        if (!controller.signal.aborted) throw new Error('Native log stream ended')
+      } catch {
+        if (!controller.signal.aborted) nativeLogsState.value = 'failed'
+      }
+    })()
+    return
+  }
+  const subscription = driver().logs.subscribe(logLevel.value, consume)
 
   cancel = () => {
     stopWatch()
@@ -101,5 +136,6 @@ export const initLogs = () => {
 export const stopLogs = () => {
   cancel?.()
   cancel = undefined
+  nativeLogsState.value = 'idle'
   logs.value = []
 }

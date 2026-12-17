@@ -49,12 +49,14 @@ let generation = 0
 let client: Client | undefined
 let source: ReturnType<typeof createNativeMetrics> | undefined
 let connectionClient: Client | undefined
+let logClient: Client | undefined
 
 export function stopNativeMetrics() {
   generation++
   client?.dispose()
   client = undefined
   connectionClient = undefined
+  logClient = undefined
   void source?.dispose()
   source = undefined
   nativeMetricsState.value = 'idle'
@@ -79,6 +81,7 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
       if (token === generation) nativeMetricsState.value = state
     }, config.connections === true)
     if (config.connections === true) connectionClient = next
+    if (config.logs === true) logClient = next
   } catch {
     if (token !== generation) return
     client?.dispose()
@@ -90,3 +93,5 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
 export const nativeMetrics = () => source?.metrics
 
 export const nativeConnectionClient = () => connectionClient
+
+export const nativeLogClient = () => logClient

@@ -7,6 +7,10 @@
     "
     :style="isLogTable ? padding : undefined"
   >
+    <div v-if="nativeLogsState !== 'idle'" :data-native-logs="nativeLogsState" class="px-3 py-1 text-xs" :class="nativeLogsState === 'failed' ? 'text-warning' : 'text-base-content/60'">
+      {{ $t(nativeLogLabels[nativeLogsState]) }}
+      <button v-if="nativeLogsState === 'failed'" class="btn btn-xs" @click="initLogs()">{{ $t('refresh') }}</button>
+    </div>
     <template v-if="isLogTable">
       <LogsCtrl />
       <LogsTable :logs="renderLogs" />
@@ -27,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { logs } from '@/assembly/logs'
+import { logs, initLogs, nativeLogsState } from '@/assembly/logs'
 import VirtualScroller from '@/components/common/VirtualScroller.vue'
 import LogsCtrl from '@/components/controls/LogsCtrl.tsx'
 import LogsCard from '@/components/logs/LogsCard.vue'
@@ -40,6 +44,7 @@ import { logDisplayStyle } from '@/store/settings'
 import type { LogWithSeq } from '@/types'
 import { computed } from 'vue'
 
+const nativeLogLabels = { idle: 'sbNativeLogsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeLogsConnected', failed: 'sbNativeLogsFailed', silent: 'sbNativeLogsSilent' } as const
 const isLogTable = computed(() => logDisplayStyle.value === LIST_DISPLAY_STYLE.TABLE)
 const { padding } = usePaddingForViews({
   offsetTop: 0,

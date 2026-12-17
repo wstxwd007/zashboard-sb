@@ -54,7 +54,7 @@ try {
   const base = `http://127.0.0.1:${port}`
   const config = join(dir, 'config.json')
   await writeFile(config, JSON.stringify({
-    log: { level: 'warn' },
+    log: { level: 'info' },
     inbounds: [{ type: 'mixed', tag: 'test-in', listen: '127.0.0.1', listen_port: proxyPort }],
     outbounds: [{ type: 'direct', tag: 'direct' }],
     route: { final: 'direct' },

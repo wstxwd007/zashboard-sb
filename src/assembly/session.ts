@@ -22,9 +22,8 @@ export const startBackendSession = async () => {
   void fetchConfigs().catch(() => {})
   void refreshProxiesAutomatically().catch(() => {})
   void fetchRules().catch(() => {})
-  initLogs()
   await prepareNativeMetrics(activeBackend.value, version.value)
   if (token !== generation) return
-  initConnections(); initSatistic()
+  initConnections(); initSatistic(); initLogs()
 }
 watch(activeBackend, startBackendSession, { immediate: true })
