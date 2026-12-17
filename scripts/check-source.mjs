@@ -1,6 +1,8 @@
 // Offline syntax + local module existence check; not a substitute for vue-tsc/Vite.
-const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
-const root=path.resolve(__dirname,'..');const src=path.join(root,'src');
+import fs from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript'
+const root=path.resolve(import.meta.dirname,'..');const src=path.join(root,'src');
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
 let files=0,localImports=0;const errors=[];
 for(const file of walk(src).filter(f=>/\.(ts|tsx|vue)$/.test(f))){
