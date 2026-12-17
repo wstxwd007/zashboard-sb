@@ -28,3 +28,14 @@ queried from the user's browser storage.
   https://creativecommons.org/licenses/by/4.0/
 
 IP geolocation data provided by DB-IP.com.
+
+## Existing flag fonts (provenance review pending)
+
+The two bundled flag subset files are unchanged from upstream Zashboard v3.30.0.
+Upstream Noto Emoji project: https://github.com/googlefonts/noto-emoji (OFL 1.1).
+Mozilla Twemoji build and artwork references: https://github.com/mozilla/twemoji-colr/blob/master/LICENSE.md (Apache-2.0 / CC BY 4.0 respectively).
+Exact subset provenance and applicable complete notices must be reviewed before public distribution; this notice is not a license clearance.
+
+## npm packages
+
+The RC1 build collects installed npm package license and notice texts into THIRD_PARTY_LICENSES.txt and exports a separate package inventory. This includes build dependencies; review actual shipped resources and any missing license text before distribution.

@@ -9,11 +9,16 @@
       @mouseenter="checkTruncation"
     >
       {{ version }}
+      <span
+        v-if="coreUpdateAvailable && coreStatus === 'ready'"
+        class="text-warning"
+      >{{ $t('sbReleaseAvailable') }}</span>
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { coreBrand, version } from '@/assembly/version'
+import { coreUpdateAvailable, coreStatus } from '@/assembly/release-service'
 import { checkTruncation } from '@/helper/tooltip'
 </script>

@@ -29,6 +29,12 @@ export default defineConfig({
   },
   base: './',
   plugins: [
+    {
+      name: 'zashboard-sb-release-marker',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'zashboard-sb-version.json', source: JSON.stringify({ project: 'Zashboard-SB', version }) + '\n' })
+      },
+    },
     vue(),
     vueJsx(),
     VitePWA({

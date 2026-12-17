@@ -31,3 +31,14 @@ coverage
 *.tsbuildinfo
 
 /artifacts/
+/artifacts-*/
+/release-stage/
+/private-logs/
+/preflight-report.json
+/collection-summary.json
+/config.json
+/zashboard-settings.json
+/cache.db
+
+__pycache__/
+*.pyc

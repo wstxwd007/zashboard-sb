@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Inventory actual pnpm-installed manifests, including build tools. Not a bundle SBOM."""
+import hashlib
+import json
+import re
+from pathlib import Path
+from urllib.parse import quote
+
+
+def inventory(root: Path):
+    store = root / 'node_modules' / '.pnpm'
+    if not store.is_dir():
+        raise ValueError('Expected pnpm virtual store; cannot inventory installed packages')
+    packages = {}
+    notices = {}
+    for directory in sorted(store.glob('*/node_modules')):
+        for package in sorted(directory.iterdir()):
+            candidates = sorted(package.iterdir()) if package.name.startswith('@') and package.is_dir() and not package.is_symlink() else [package]
+            for candidate in candidates:
+                if candidate.is_symlink() or not (candidate / 'package.json').is_file():
+                    continue
+                info = json.loads((candidate / 'package.json').read_text(encoding='utf-8'))
+                name, version = info.get('name'), info.get('version')
+                if not isinstance(name, str) or not isinstance(version, str):
+                    raise ValueError('Invalid installed manifest')
+                identity = (name, version)
+                license_value = info.get('license') or info.get('licenses') or 'UNKNOWN'
+                if not isinstance(license_value, str):
+                    license_value = json.dumps(license_value, ensure_ascii=False, sort_keys=True)
+                row = packages.setdefault(identity, {'name': name, 'version': version, 'license': license_value, 'files': {}})
+                for f in sorted(candidate.iterdir()):
+                    if not f.is_file() or f.is_symlink() or not re.match(r'^(licen[sc]e|copying|notice|copyright)([._-].*)?$', f.name, re.I):
+                        continue
+                    if f.stat().st_size > 2_000_000:
+                        raise ValueError('Oversized license file requires review')
+                    content = f.read_bytes()
+                    digest = hashlib.sha256(content).hexdigest()
+                    row['files'][f'{f.name}:{digest}'] = {'name': f.name, 'sha256': digest}
+                    notices[(name, version, f.name, digest)] = content.decode('utf-8', errors='replace')
+    project = json.loads((root/'package.json').read_text(encoding='utf-8'))
+    direct = set(project.get('dependencies', {})) | set(project.get('devDependencies', {}))
+    if not packages or direct - {name for name, _ in packages}:
+        raise ValueError('Incomplete inventory of direct dependencies')
+    rows = []
+    components = []
+    for (name, version), row in sorted(packages.items()):
+        row['files'] = list(row['files'].values())
+        rows.append(row)
+        purl = f'pkg:npm/{quote(name, safe="/")}@{quote(version, safe="")}'
+        components.append({'type': 'library', 'bom-ref': purl, 'name': name, 'version': version, 'purl': purl,
+                           'licenses': [{'license': {'name': row['license']}}]})
+    bom = {'bomFormat': 'CycloneDX', 'specVersion': '1.6', 'version': 1,
+           'metadata': {'component': {'type': 'application', 'name': project['name'], 'version': project['version']},
+                        'properties': [{'name': 'zashboard-sb:scope', 'value': 'installed npm packages including dev; not exact bundle membership or dependency graph'}]}, 'components': components}
+    return rows, bom, notices
+
+
+def main():
+    root = Path(__file__).resolve().parent.parent
+    rows, bom, notices = inventory(root)
+    out = root/'artifacts'
+    out.mkdir(exist_ok=True)
+    (out/'installed-dependencies.cdx.json').write_text(json.dumps(bom, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    (out/'dependency-licenses.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    text = ['Installed npm dependency notices (includes build tools; review required).\n']
+    for (name, version, filename, digest), content in sorted(notices.items()):
+        text.append(f'\n===== {name}@{version} / {filename} / SHA256 {digest} =====\n{content}\n')
+    (root/'dist'/'THIRD_PARTY_LICENSES.txt').write_text(''.join(text), encoding='utf-8')
+    print(f'Inventory: {len(rows)} package versions, {len(notices)} license/notice files; manual license review required')
+
+
+if __name__ == '__main__':
+    main()

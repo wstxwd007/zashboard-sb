@@ -27,8 +27,11 @@ jobs:
           pnpm type-check
           pnpm test:sb
           python3 test/package-static-test.py
+          python3 test/release-engineering-test.py
           pnpm exec eslint .
           pnpm build
+      - name: Inventory installed dependencies and notices
+        run: python3 scripts/release-inventory.py
       - name: Package static UI
         run: python3 scripts/package-static.py
       - name: Dependency audit (report; not proof of security)

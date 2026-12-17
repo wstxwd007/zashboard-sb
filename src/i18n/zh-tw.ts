@@ -1,6 +1,27 @@
 import type { LANG_MESSAGE } from './en'
 
 const zhTW: LANG_MESSAGE = {
+  sbUpgradePreflightFailed: "升級未啟動，請重新檢查發行版本、後端及備份。",
+  sbReleaseManagement: "版本與升級",
+  sbPanelRelease: "面板版本",
+  sbCurrentVersion: "目前版本",
+  sbLatestStable: "最新正式版",
+  sbReleaseAvailable: "可升級",
+  sbNoUpdate: "沒有更新的正式版",
+  sbCheckFailed: "檢查失敗，顯示上次已知版本",
+  sbReleaseNotes: "查看發行記錄",
+  sbUpgradeWarning: "原生升級不驗證 ZIP 雜湊，也不自動回復。錯誤的下載網址可能覆蓋本面板。",
+  sbConfirmURL: "設定並重新載入核心後，請輸入已生效的完整下載網址：",
+  sbConfirmBackup: "已確認運行中的核心使用此網址，且完整備份舊 UI。",
+  sbUpgrading: "正在升級…",
+  sbLocalOnly: "僅在所選核心自身的 /ui/ 頁面提供面板升級。",
+  sbUpgradeUncertain: "升級結果不確定，請勿重試；檢查面板，必要時回復備份。",
+  sbUpgradeVerified: "已驗證安裝版本，請重新整理面板。",
+  sbRefreshPanel: "重新整理面板",
+  sbCoreRelease: "sing-box 核心",
+  sbCoreManual: "請透過宿主機更新容器映像；本面板不會修改核心。",
+  sbCheckUpdates: "檢查更新",
+
   setup: '配置',
   overview: '概覽',
   proxies: '代理',

@@ -193,11 +193,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         section: 'settingsSectionApplication',
       },
       {
-        key: `${SETTINGS_MENU_KEY.general}.zashboardSettings.autoUpgradeDashboard`,
-        label: 'autoUpgradeDashboard',
-        section: 'settingsSectionApplication',
-      },
-      {
         key: `${SETTINGS_MENU_KEY.general}.autoDisconnectIdleUDP`,
         label: 'autoDisconnectIdleUDP',
         section: 'settingsSectionNetworkData',

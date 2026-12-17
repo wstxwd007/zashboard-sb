@@ -1,6 +1,27 @@
 import type { LANG_MESSAGE } from './en'
 
 const ru: LANG_MESSAGE = {
+  sbUpgradePreflightFailed: "Обновление не запущено. Проверьте выпуск, ядро и резервную копию.",
+  sbReleaseManagement: "Управление версиями",
+  sbPanelRelease: "Панель",
+  sbCurrentVersion: "Установленная версия",
+  sbLatestStable: "Последняя стабильная версия",
+  sbReleaseAvailable: "Доступно обновление",
+  sbNoUpdate: "Нет новой стабильной версии",
+  sbCheckFailed: "Ошибка проверки; показана последняя известная версия",
+  sbReleaseNotes: "Примечания к выпуску",
+  sbUpgradeWarning: "Обновление не проверяет хеш ZIP и не выполняет откат. Неверный URL может заменить панель.",
+  sbConfirmURL: "Введите точный URL загрузки после применения конфигурации ядра:",
+  sbConfirmBackup: "Я проверил URL работающего ядра и сохранил резервную копию UI.",
+  sbUpgrading: "Обновление…",
+  sbLocalOnly: "Обновление панели доступно только на странице /ui/ выбранного ядра.",
+  sbUpgradeUncertain: "Результат неизвестен. Не повторяйте; проверьте UI и при необходимости восстановите копию.",
+  sbUpgradeVerified: "Версия подтверждена. Обновите страницу.",
+  sbRefreshPanel: "Обновить страницу",
+  sbCoreRelease: "Ядро sing-box",
+  sbCoreManual: "Обновляйте ядро на хосте контейнера. Панель не изменяет ядро.",
+  sbCheckUpdates: "Проверить обновления",
+
   setup: 'Настройка',
   overview: 'Обзор',
   proxies: 'Прокси',

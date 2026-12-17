@@ -1,6 +1,27 @@
 import type { LANG_MESSAGE } from './en'
 
 const zh: LANG_MESSAGE = {
+  sbUpgradePreflightFailed: "升级未启动，请重新检查发布版本、后端及备份。",
+  sbReleaseManagement: "版本与升级",
+  sbPanelRelease: "面板版本",
+  sbCurrentVersion: "当前版本",
+  sbLatestStable: "最新正式版",
+  sbReleaseAvailable: "可升级",
+  sbNoUpdate: "没有更新的正式版",
+  sbCheckFailed: "检查失败，显示上次已知版本",
+  sbReleaseNotes: "查看发布日志",
+  sbUpgradeWarning: "原生升级不校验 ZIP 哈希，也不自动回滚。错误的内核下载地址可能覆盖本面板。",
+  sbConfirmURL: "配置并重启或重新加载内核后，请输入已生效的完整下载地址：",
+  sbConfirmBackup: "已核实运行中的内核使用此地址，并已完整备份旧 UI。",
+  sbUpgrading: "正在升级…",
+  sbLocalOnly: "仅在所选内核自身的 /ui/ 页面提供面板升级。",
+  sbUpgradeUncertain: "升级结果不确定，请勿重试；检查面板，必要时恢复备份。",
+  sbUpgradeVerified: "已验证安装版本，请刷新面板。",
+  sbRefreshPanel: "刷新面板",
+  sbCoreRelease: "sing-box 内核",
+  sbCoreManual: "请通过宿主机更新容器镜像；本面板不会修改内核。",
+  sbCheckUpdates: "检查更新",
+
   setup: '配置',
   overview: '概览',
   proxies: '代理',

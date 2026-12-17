@@ -1,33 +1,37 @@
-# Zashboard-SB 1.0.0-candidate.2
+# Zashboard-SB
 
-基于 Zashboard v3.30.0 的 sing-box Clash API 专用轻量前端，参考 v3.22.0 的 sing-box 兼容逻辑。MIT，保留原作者版权，见 LICENSE、README.upstream.md 和 public/THIRD_PARTY_NOTICES.md。
+An independently maintained, sing-box-only derivative of [Zashboard](https://github.com/Zephyruso/zashboard), based on v3.30.0 with v3.22.0 compatibility references. Not an official release of Zashboard or sing-box.
 
-**源码候选版，完整 Vue 构建和实机验收仍待执行，不可直接覆盖生产 UI。**
+基于 Zashboard v3.30.0 的 sing-box 专用轻量化静态前端，保留原作者 Zephyruso 的 MIT 版权与许可证。原始说明见 [README.upstream.md](README.upstream.md)，第三方资源见 [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。当前为 RC1 研发候选；公开前需通过许可、历史和实机审核。
 
-## GitHub Actions 云端构建（推荐）
+## Features / 功能
 
-将本目录的内容（包括隐藏目录 `.github`）放入自己的 GitHub 仓库根目录，不要提交生产 `config.json`、密钥、缓存或证书。推送到 main 或 candidate/** 分支，或在 Actions 中手工运行 **Build sing-box static UI candidate**。构建通过后在该次运行的 Artifacts 下载 `zashboard-sb-candidate-<commit>`，里面包含 dist ZIP、SHA256、体积统计及依赖审计结果。不会自动发 Release、上传 Docker Hub 或访问路由器。依赖审计退出码需单独审核，构建成功不代表依赖无漏洞。
+- sing-box Clash API：流量、内存、连接、代理组、延迟、日志、规则及 DNS 诊断。
+- 三图侧栏滚动、多实例、移动端、主题、PWA。无额外后端或宿主机控制。
+- 面板及内核 Stable 版本检查；内核仅提示，绝不自行升级。
+- 面板原生升级需同源 `/ui/`、API 认证、已生效的自有发布地址及完整备份；不会自动升级。
 
-## 本地构建
+## Build / 构建
 
-Node.js 24 LTS、Corepack（如未安装需先安装）、项目锁定 pnpm 11.20.0 和 Python 3.9+：
+Node.js 24、锁定 pnpm 11.20.0、Python 3.9+：
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
 pnpm type-check
 pnpm test:sb
+python3 test/package-static-test.py
+python3 test/release-engineering-test.py
 pnpm exec eslint .
 pnpm build
+python3 scripts/release-inventory.py
 python3 scripts/package-static.py
 ```
 
-Windows 可执行 `powershell -ExecutionPolicy Bypass -File .\Build-Candidate.ps1`，需 `python` 在 PATH。构建和打包成功后产物位于 `artifacts/`。若任意门禁失败，不要跳过门禁或将源码 ZIP 当成 dist。
+GitHub Actions `candidate-build.yml` 生成候选 ZIP、SHA256、安全审计、已安装依赖清单及许可文本。保留供应链发布时间策略及 Critical/High 门禁。构建清单包含开发依赖，不等同于精确浏览器 bundle SBOM；零高危告警不等于零风险。
 
-## 功能与部署
+## Deployment / 部署
 
-仅支持官方 sing-box Clash API，连接时填 external_controller 地址和 secret。保留常用图表、节点、连接、日志、规则、DNS 管理、主题、移动端、多实例以及本地国旗字体。移除 3D 地球与城市库下载、外部 UI 字体加载、无效内核升级与 TUN/端口编辑页面。旧卡片顺序会滤除已删除卡片；旧字体设置不再使用。外部 IP 诊断与可选地理库查询等功能仍可能使用网络，不能视为全面离线。原生 gRPC 不纳入本候选版。
+将 dist ZIP 内容放入 sing-box `external_ui` 指向的目录；先备份旧目录及浏览器设置，核对 SHA256，再在隔离环境验收。不提交 `config.json`、API secret、cache.db 或导出设置。原生 UI 升级使用内核启动时加载的下载地址，不校验 ZIP 哈希，也不自动回滚。原有地址若指向其他项目，不得直接调用升级按钮。
 
-将 dist ZIP 内容（不是外层目录）放入独立 UI 测试目录，先通过隔离 sing-box 实例或独立测试静态站验证。不要直接替换生产 `/etc/sing-box/ui`。测试前导出浏览器设置并备份现有 UI（含 zashboard-settings.json）。如出现问题恢复原 UI 文件并清理该 UI 作用域的旧 Service Worker 缓存；不得删除 sing-box cache.db、证书、密钥或 config.json。
-
-验收状态见 DEVELOPMENT.zh-CN.md。
+Release 和开源审核步骤见 [docs/RC1-release.md](docs/RC1-release.md)。当前尚未批准公开，不应把 RC1 当成 Stable 发布。

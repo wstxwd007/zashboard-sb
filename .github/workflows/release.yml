@@ -1,0 +1,95 @@
+name: Publish approved Zashboard-SB release
+'on':
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful candidate-build run ID for current main HEAD
+        required: true
+        type: string
+      version:
+        description: Exact package version (e.g. 1.0.0-rc.1)
+        required: true
+        type: string
+      approval:
+        description: Type RELEASE APPROVED after license, history, security and real-device review
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: approved-release
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && inputs.approval == 'RELEASE APPROVED'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify approved CI identity and stage exact artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json visibility --jq .visibility)" = PUBLIC
+          python3 -c 'import json,os; assert json.load(open("package.json"))["version"] == os.environ["VERSION"]'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          python3 - "$RUNNER_TEMP/run.json" <<'PY'
+          import json, os, sys
+          r=json.load(open(sys.argv[1]))
+          assert r['conclusion']=='success' and r['status']=='completed'
+          assert r['head_sha']==os.environ['GITHUB_SHA'] and r['head_branch']=='main'
+          assert r['path']=='.github/workflows/candidate-build.yml'
+          assert r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY']
+          assert r['event'] in ('push','workflow_dispatch')
+          PY
+          name="zashboard-sb-candidate-$GITHUB_SHA"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$RUNNER_TEMP/$name"
+          python3 scripts/prepare-release.py --artifact "$RUNNER_TEMP/$name" --out release-stage --commit "$GITHUB_SHA" --version "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-stage-${{ github.sha }}
+          path: release-stage/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    # Configure required reviewers for this environment where supported.
+    environment: release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-stage-${{ github.sha }}
+          path: release-stage
+      - name: Publish immutable-version assets via draft first
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json visibility --jq .visibility)" = PUBLIC
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          cd release-stage
+          sha256sum -c dist.zip.sha256
+          tag="v$VERSION"
+          # Refuse an existing release/tag; never overwrite existing assets.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then exit 1; fi
+          args=(--draft --target "$GITHUB_SHA" --title "Zashboard-SB $tag" --notes "Approved release from $GITHUB_SHA. See attached dependency audit, inventory and SHA256. Native UI upgrade does not verify hashes or roll back.")
+          if [[ "$VERSION" == *-rc.* ]]; then args+=(--prerelease --latest=false); else args+=(--latest); fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${args[@]}"
+          gh release upload "$tag" dist.zip dist.zip.sha256 release-manifest.json installed-dependencies.cdx.json dependency-licenses.json build-metrics.json dependency-audit.json --repo "$GITHUB_REPOSITORY"
+          if [[ "$VERSION" == *-rc.* ]]; then gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false; else gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest; fi
