@@ -27,6 +27,7 @@
       <button
         class="btn btn-primary btn-sm w-full"
         :disabled="!canSubmit"
+        data-backend-submit
         @click="handleSubmit(form)"
       >
         <span

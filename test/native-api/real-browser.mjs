@@ -102,8 +102,14 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
       try {
         await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
           if (location.origin !== ${JSON.stringify(origin)}) return
-          localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([backend]))})
-          localStorage.setItem('setup/active-uuid', 'native-browser-test')
+          if (!${JSON.stringify(nativeOnly)}) {
+            localStorage.setItem('setup/api-list', ${JSON.stringify(JSON.stringify([backend]))})
+            localStorage.setItem('setup/active-uuid', 'native-browser-test')
+          } else if (!sessionStorage.getItem('zsb-native-test-init')) {
+            localStorage.removeItem('setup/api-list')
+            localStorage.removeItem('setup/active-uuid')
+            sessionStorage.setItem('zsb-native-test-init', '1')
+          }
           window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0, nativeLogs: 0, clashLogs: 0, nativeGroups: 0, nativeOutbounds: 0, nativeSelect: 0, clashSelect: 0, nativeNonRpc: 0 }
           const originalFetch = window.fetch
           window.fetch = function(input, init) {
@@ -137,7 +143,33 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             }
           }
         })()` })
-        await page.goto(origin + '/#/settings?section=backend')
+        if (nativeOnly) {
+          await page.goto(origin + '/#/setup')
+          const formReady = await waitFor(() => page.evaluate("!!document.querySelector('[data-backend-api-type]')"), { timeout: 15000 })
+          assert.notEqual(formReady, null, 'Fresh Native setup form not rendered')
+          await page.evaluate("document.querySelector('[data-backend-api-type]').click()")
+          const option = await waitFor(() => page.evaluate("[...document.querySelectorAll('[role=option]')].some(el => el.innerText.trim() === 'Native API')"), { timeout: 5000 })
+          assert.notEqual(option, null, 'Native API option missing')
+          await page.evaluate("[...document.querySelectorAll('[role=option]')].find(el => el.innerText.trim() === 'Native API').click()")
+          await page.evaluate(`(() => {
+            for (const [name, value] of [['backend-port', ${JSON.stringify(new URL(base).port)}], ['backend-secret', ${JSON.stringify(secret)}]]) {
+              const el = document.querySelector('input[name=' + name + ']')
+              el.value = value
+              el.dispatchEvent(new Event('input', { bubbles: true }))
+            }
+          })()`)
+          const online = await waitFor(() => page.evaluate("document.querySelector('[data-backend-submit]')?.disabled === false"), { timeout: 15000 })
+          assert.notEqual(online, null, 'Native API setup probe did not pass')
+          await page.evaluate("document.querySelector('[data-backend-submit]').click()")
+          const saved = await waitFor(() => page.evaluate("location.hash.startsWith('#/proxies') && JSON.parse(localStorage.getItem('setup/api-list') || '[]').some(b => b.type === 'native' && b.nativeSchema === 1)"), { timeout: 15000 })
+          assert.notEqual(saved, null, 'Native-only backend not saved after form login')
+          // Reload the real application with the saved configuration rather than seed storage.
+          await page.call('Page.reload', { ignoreCache: true })
+          const reloaded = await waitFor(() => page.evaluate("document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected'"), { timeout: 20000 })
+          assert.notEqual(reloaded, null, 'Native-only backend did not restore after reload')
+          console.log('PASS browser Native-only fresh setup and persisted configuration reload')
+          await page.evaluate("location.hash = '#/settings?section=backend'")
+        } else await page.goto(origin + '/#/settings?section=backend')
         const expected = mode === 'fallback' ? 'fallback' : 'connected'
         const ready = await waitFor(async () => {
           try {

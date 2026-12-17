@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
     <label class="text-sm">API</label>
-    <SelectInput class="select select-sm w-full" :model-value="model.type"
+    <SelectInput data-backend-api-type class="select select-sm w-full" :model-value="model.type"
       :options="[{ value: 'clash', label: 'Clash / Hybrid' }, { value: 'native', label: 'Native API' }]"
       @update:model-value="setBackendType($event as Backend['type'])" />
     <p v-if="model.type === 'native'" class="text-xs text-base-content/65">{{ $t('sbNativeOnlyHelp') }}</p>
@@ -31,8 +31,9 @@
         <label class="text-sm">{{ $t('port') }}</label>
         <TextInput
           class="w-full"
+          name="backend-port"
           v-model="model.port"
-          placeholder="9090"
+          :placeholder="model.type === 'native' ? '9091' : '9090'"
         />
       </div>
     </div>
@@ -66,6 +67,7 @@
         type="password"
         class="input input-sm w-full"
         autocomplete="current-password"
+        name="backend-secret"
         v-model="model.password"
       />
     </div>

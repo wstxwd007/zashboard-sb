@@ -75,10 +75,10 @@ export const useBackendReachability = (form: Ref<ReachabilityTarget>) => {
   }
 
   const schedule = (immediate = false) => {
+    generation++
     cancel()
 
     if (!target.value) {
-      generation++
       status.value = 'idle'
       latency.value = 0
       message.value = ''
@@ -93,7 +93,7 @@ export const useBackendReachability = (form: Ref<ReachabilityTarget>) => {
   watch(identity, () => schedule(), { immediate: false })
   schedule(true)
 
-  onScopeDispose(cancel)
+  onScopeDispose(() => { generation++; cancel() })
 
   return {
     status,
