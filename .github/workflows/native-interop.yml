@@ -53,3 +53,8 @@ jobs:
         env:
           ZSB_NATIVE_BROWSER: '1'
         run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+      - name: Verify Native-only core without Clash listener
+        env:
+          ZSB_NATIVE_BROWSER: '1'
+          ZSB_NATIVE_ONLY: '1'
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9

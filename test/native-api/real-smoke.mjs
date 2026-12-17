@@ -15,6 +15,7 @@ import { verifyDashboardBrowser } from './real-browser.mjs'
 
 const binary = resolve(process.argv[2] || './sing-box')
 const expectedVersion = process.argv[3] || '1.14.9'
+const nativeOnly = process.env.ZSB_NATIVE_ONLY === '1'
 const secret = randomBytes(32).toString('hex')
 const clashSecret = randomBytes(32).toString('hex')
 const origin = 'http://127.0.0.1:19092'
@@ -58,10 +59,10 @@ try {
     inbounds: [{ type: 'mixed', tag: 'test-in', listen: '127.0.0.1', listen_port: proxyPort }],
     outbounds: [{ type: 'direct', tag: 'direct' }, { type: 'direct', tag: 'direct-alt' }, { type: 'selector', tag: 'test-selector', outbounds: ['direct', 'direct-alt'], default: 'direct' }],
     route: { final: 'test-selector' },
-    experimental: { clash_api: {
+    ...(!nativeOnly ? { experimental: { clash_api: {
       external_controller: `127.0.0.1:${clashPort}`, secret: clashSecret,
       access_control_allow_origin: [origin],
-    } },
+    } } } : {}),
     services: [{
       type: 'api', listen: '127.0.0.1', listen_port: port, secret,
       access_control_allow_origin: [origin], dashboard: false,
@@ -85,6 +86,7 @@ try {
     await delay(100)
   }
   assert.ok(ready, 'isolated Native listener did not become ready')
+  if (nativeOnly) assert.equal(await tcpReady(clashPort), false, 'Clash listener must not exist in Native-only test')
 
   // Both missing and incorrect credentials must be rejected.
   for (const rejected of ['', 'invalid-test-secret']) {
@@ -162,7 +164,7 @@ try {
   }
   console.log('PASS: isolated Native API authentication, CORS preflight, GetVersion and SubscribeStatus')
   if (process.env.ZSB_NATIVE_BROWSER === '1') {
-    await verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret, proxyPort })
+    await verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret, proxyPort, nativeOnly })
   }
 } catch (error) {
   // Never print a generated token, even if the tested process echoes it.
