@@ -47,6 +47,8 @@ const ru: LANG_MESSAGE = {
   sbNativeProxiesPreview: "Нативные группы и выбор прокси (предпросмотр; тест задержки через Clash)",
   sbNativeProxiesConnected: "Нативные группы подключены",
   sbNativeProxiesFailed: "Поток групп прерван. Повторите подключение.",
+  sbNativeOnlyHelp: "Только Native API: используйте его адрес и ключ. Правила, DNS, произвольный URL теста и обновление панели через Clash недоступны.",
+  sbNativeTestRequested: "Запрос теста отправлен. Результат появится асинхронно; URL выбирает ядро.",
 
   setup: 'Настройка',
   overview: 'Обзор',

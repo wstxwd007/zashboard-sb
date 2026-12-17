@@ -1,4 +1,5 @@
 import { can } from '@/assembly/backend'
+import { activeBackend } from '@/store/setup'
 import { notifyRequestError } from '@/helper/request-error'
 import { configs, updateConfigs } from '@/assembly/config'
 import {
@@ -174,7 +175,7 @@ export default defineComponent({
         />
       )
 
-      const latencyTestAll = can('latencyTest') && (
+      const latencyTestAll = can('latencyTest') && activeBackend.value?.type !== 'native' && (
         <button
           class="btn btn-circle btn-sm"
           onClick={handlerClickLatencyTestAll}

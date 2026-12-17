@@ -45,6 +45,8 @@ const en = {
   sbNativeProxiesPreview: "Use Native proxy groups and selection (preview; custom latency tests still use Clash)",
   sbNativeProxiesConnected: "Native proxy groups connected",
   sbNativeProxiesFailed: "Native proxy stream interrupted. Retry explicitly.",
+  sbNativeOnlyHelp: "Native API only: use its own endpoint and secret. Clash-only rules, DNS tools, custom test URLs and automatic dashboard upgrades are unavailable.",
+  sbNativeTestRequested: "Native URL test requested. Results arrive asynchronously; the core chooses the URL.",
 
   setup: 'Setup',
   overview: 'Overview',

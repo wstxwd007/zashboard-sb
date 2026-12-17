@@ -1,6 +1,10 @@
 <template>
   <div class="flex flex-col gap-3">
-    <div class="text-sm font-medium">sing-box · Clash API</div>
+    <label class="text-sm">API</label>
+    <SelectInput class="select select-sm w-full" :model-value="model.type"
+      :options="[{ value: 'clash', label: 'Clash / Hybrid' }, { value: 'native', label: 'Native API' }]"
+      @update:model-value="setBackendType($event as Backend['type'])" />
+    <p v-if="model.type === 'native'" class="text-xs text-base-content/65">{{ $t('sbNativeOnlyHelp') }}</p>
     <div class="flex gap-2">
       <div class="flex w-24 flex-none flex-col gap-1">
         <label class="text-sm">{{ $t('protocol') }}</label>
@@ -65,7 +69,7 @@
         v-model="model.password"
       />
     </div>
-    <div class="border-base-border flex flex-col gap-2 border-t pt-3">
+    <div v-if="model.type === 'clash'" class="border-base-border flex flex-col gap-2 border-t pt-3">
       <label class="flex items-center gap-2 text-sm">
         <input type="checkbox" class="checkbox checkbox-sm" :checked="!!model.nativeMetrics"
           @change="toggleNativeMetrics(($event.target as HTMLInputElement).checked)" />
@@ -104,6 +108,16 @@ import TextInput from '@/components/common/TextInput.vue'
 import type { Backend } from '@/types'
 import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 const model = defineModel<Omit<Backend, 'uuid'>>({ required: true })
+const setBackendType = (type: Backend['type']) => {
+  if (model.value.type === type) return
+  model.value.type = type
+  model.value.port = type === 'native' ? '9091' : '9090'
+  model.value.password = ''
+  model.value.secondaryPath = ''
+  delete model.value.nativeMetrics
+  if (type === 'native') model.value.nativeSchema = 1
+  else delete model.value.nativeSchema
+}
 const toggleNativeMetrics = (enabled: boolean) => {
   if (enabled) model.value.nativeMetrics = { endpoint: '', secret: '', paired: false }
   else delete model.value.nativeMetrics

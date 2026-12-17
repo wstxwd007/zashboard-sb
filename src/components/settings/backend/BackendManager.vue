@@ -225,6 +225,7 @@ watch(
 
     editForm.value = {
       type: backend.type,
+      ...(backend.nativeSchema === 1 ? { nativeSchema: 1 } : {}),
       protocol: backend.protocol,
       host: backend.host,
       port: backend.port,

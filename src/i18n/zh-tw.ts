@@ -47,6 +47,8 @@ const zhTW: LANG_MESSAGE = {
   sbNativeProxiesPreview: "使用原生代理群組及節點切換（預覽；自訂測速仍使用 Clash）",
   sbNativeProxiesConnected: "原生代理群組已連接",
   sbNativeProxiesFailed: "原生代理群組訂閱已中斷，請手動重試。",
+  sbNativeOnlyHelp: "原生獨立模式：僅設定原生 API 位址和金鑰。規則清單、DNS 工具、自訂測速網址及線上面板升級等 Clash 專屬功能不可用。",
+  sbNativeTestRequested: "已提交原生測速任務，結果將非同步更新；測速網址由核心決定。",
 
   setup: '配置',
   overview: '概覽',

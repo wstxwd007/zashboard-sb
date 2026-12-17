@@ -51,7 +51,7 @@ export const checkRelease = (kind: Kind, force = false): Promise<void> => {
   return task
 }
 export const checkReleases = (force = false) => Promise.all([checkRelease('panel', force), checkRelease('core', force)])
-export const localPanel = computed(() => !!activeBackend.value?.password && sameLocalPanel(getUrlFromBackend(activeBackend.value), window.location.href))
+export const localPanel = computed(() => activeBackend.value?.type === 'clash' && !!activeBackend.value?.password && sameLocalPanel(getUrlFromBackend(activeBackend.value), window.location.href))
 export const upgradeBusy = ref(false)
 export const upgradeState = ref<'idle' | 'verified' | 'uncertain'>('idle')
 export const upgradePreflightFailed = ref(false)
@@ -72,7 +72,7 @@ export const requestPanelUpgrade = async (confirmedURL: string, backupConfirmed:
     // Recheck the public release immediately before the destructive request.
     await checkRelease('panel', true)
     const currentBackend = activeBackend.value
-    if (panelStatus.value !== 'ready' || panel.value?.version !== target || !currentBackend || currentBackend.uuid !== backend.uuid || getUrlFromBackend(currentBackend) !== base || currentBackend.password !== secret) throw new Error('Release or backend changed; recheck before upgrade')
+    if (panelStatus.value !== 'ready' || panel.value?.version !== target || !currentBackend || currentBackend.type !== 'clash' || currentBackend.uuid !== backend.uuid || getUrlFromBackend(currentBackend) !== base || currentBackend.password !== secret) throw new Error('Release or backend changed; recheck before upgrade')
     // Explicit snapshot; no global Axios interceptor or external credentials.
     dispatched = true
     await executeNativeUpgrade(base, secret, target, controller.signal)

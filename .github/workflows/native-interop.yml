@@ -2,7 +2,7 @@ name: Native API isolated interoperability
 'on':
   workflow_dispatch:
   push:
-    branches: ['candidate/api-native-foundation', 'candidate/native-proxy-*']
+    branches: ['candidate/**']
     paths:
       - 'test/native-api/**'
       - 'src/api/native/**'

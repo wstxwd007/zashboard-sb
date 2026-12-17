@@ -130,7 +130,8 @@ const getBackendFromQuery = (
   host: string,
   port: string,
 ): Omit<Backend, 'uuid'> => ({
-  type: 'clash' as BackendType,
+  type: (query.get('type') === 'native' ? 'native' : 'clash') as BackendType,
+  ...(query.get('type') === 'native' ? { nativeSchema: 1 as const } : {}),
   protocol: getProtocolFromQuery(query),
   secondaryPath: query.get('secondaryPath') || '',
   host,
@@ -145,7 +146,7 @@ const getBackendFromQuery = (
 export const getBackendFromUrl = () => {
   const query = getUrlQuery()
 
-  if (!query.has('hostname') || (query.has('type') && query.get('type') !== 'clash')) return null
+  if (!query.has('hostname') || (query.has('type') && !['clash', 'native'].includes(query.get('type') || ''))) return null
 
   return getBackendFromQuery(query, query.get('hostname') as string, query.get('port') as string)
 }

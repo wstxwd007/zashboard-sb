@@ -1,3 +1,4 @@
+import { activeBackend } from '@/store/setup'
 import { getConnectionGeoIPInfoSync } from '@/api/connection-geoip'
 import { CONNECTIONS_TABLE_ACCESSOR_KEY, PROXY_CHAIN_DIRECTION } from '@/constant'
 import { getIPLabelFromMap } from '@/helper/source-ip'
@@ -33,14 +34,20 @@ export const nativeConnectionsState = ref<'idle' | 'connecting' | 'connected' | 
 
 export const disconnectById = async (id: string) => {
   const client = nativeConnectionClient()
-  if (!client) return driver().connections.disconnect(id)
+  if (!client) {
+    if (activeBackend.value?.type === 'native') throw new Error('Native connection session unavailable')
+    return driver().connections.disconnect(id)
+  }
   if (nativeConnectionsState.value !== 'connected') throw new Error('Native connection stream unavailable')
   await client.closeConnection(id)
 }
 
 export const disconnectAll = async (filter?: ConnectionsFilter) => {
   const client = nativeConnectionClient()
-  if (!client) return driver().connections.disconnectAll(filter)
+  if (!client) {
+    if (activeBackend.value?.type === 'native') throw new Error('Native connection session unavailable')
+    return driver().connections.disconnectAll(filter)
+  }
   if (nativeConnectionsState.value !== 'connected') throw new Error('Native connection stream unavailable')
   if (filter) throw new Error('Native filtered close-all is unsupported')
   await client.closeAllConnections()
@@ -54,6 +61,7 @@ export const initConnections = () => {
   stopConnections()
 
   const native = nativeConnectionClient()
+  if (!native && activeBackend.value?.type === 'native') { nativeConnectionsState.value = 'failed'; return }
   if (native) {
     const state = createNativeConnectionState<NativeWireConnection>(500)
     const stream = state.begin()

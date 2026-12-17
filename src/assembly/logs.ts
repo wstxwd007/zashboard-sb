@@ -97,6 +97,11 @@ export const initLogs = () => {
   }
 
   const native = nativeLogClient()
+  if (!native && activeBackend.value?.type === 'native') {
+    cancel = () => { stopWatch(); flush.cancel() }
+    nativeLogsState.value = 'failed'
+    return
+  }
   if (native) {
     const controller = new AbortController()
     const threshold = logLevel.value
