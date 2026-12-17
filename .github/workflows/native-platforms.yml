@@ -1,0 +1,89 @@
+name: Native API cross-platform interoperability
+'on':
+  workflow_dispatch:
+  push:
+    branches: ['candidate/**']
+    paths:
+      - 'src/api/native/**'
+      - 'src/assembly/driver/native-*.ts'
+      - 'test/native-api/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/native-platforms.yml'
+permissions:
+  contents: read
+jobs:
+  native-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04-arm
+            arch: ARM64
+            asset: sing-box-1.14.9-linux-arm64-glibc.tar.gz
+            sha256: fdbb1ee74dd3ae585a57fb906525231be74bf1d3e44de768d3e63e6e5a4cd22b
+          - os: windows-2022
+            arch: X64
+            asset: sing-box-1.14.9-windows-amd64.zip
+            sha256: 51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1
+          - os: macos-14
+            arch: ARM64
+            asset: sing-box-1.14.9-darwin-arm64.tar.gz
+            sha256: eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - name: Install locked dependencies
+        env:
+          HUSKY: '0'
+        run: pnpm install --frozen-lockfile
+      - name: Verify runner architecture and official core asset
+        shell: bash
+        env:
+          EXPECT_ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+          SHA256: ${{ matrix.sha256 }}
+          ACTUAL_ARCH: ${{ runner.arch }}
+        run: |
+          set -euo pipefail
+          test "$ACTUAL_ARCH" = "$EXPECT_ARCH"
+          python - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'zsb-native-platform'
+          root.mkdir(exist_ok=True)
+          asset = os.environ['ASSET']
+          archive = root / asset
+          subprocess.run(['curl', '--fail', '--location', '--retry', '3', '--proto', '=https', '--tlsv1.2',
+              'https://github.com/SagerNet/sing-box/releases/download/v1.14.9/' + asset, '-o', str(archive)], check=True)
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == os.environ['SHA256']
+          name = 'sing-box.exe' if os.name == 'nt' else 'sing-box'
+          if asset.endswith('.zip'):
+              with zipfile.ZipFile(archive) as z:
+                  matches = [i for i in z.infolist() if pathlib.PurePosixPath(i.filename).name == name and not i.is_dir()]
+                  assert len(matches) == 1
+                  data = z.read(matches[0])
+          else:
+              with tarfile.open(archive) as t:
+                  matches = [i for i in t.getmembers() if pathlib.PurePosixPath(i.name).name == name and i.isfile()]
+                  assert len(matches) == 1
+                  data = t.extractfile(matches[0]).read()
+          binary = root / name
+          binary.write_bytes(data)
+          binary.chmod(0o755)
+          subprocess.run([str(binary), 'version'], check=True)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as env:
+              env.write(f'ZSB_NATIVE_BINARY={binary.as_posix()}\n')
+          PY
+      - name: Real Native API with Clash listener
+        shell: bash
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+      - name: Real Native API without Clash listener
+        shell: bash
+        env:
+          ZSB_NATIVE_ONLY: '1'
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
