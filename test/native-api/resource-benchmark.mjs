@@ -202,7 +202,7 @@ async function run(mode, repeat) {
         init(name)
         streams.push((async () => {
           try {
-            for await (const _message of open()) counts[name]++
+            for await (const message of open()) { assert.ok(message); counts[name]++ }
             reportFailure(name + ':ended')
           } catch { reportFailure(name + ':error') }
         })())
