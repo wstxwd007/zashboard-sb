@@ -1,15 +1,37 @@
 # Zashboard-SB
 
-An independently maintained, sing-box-only derivative of [Zashboard](https://github.com/Zephyruso/zashboard), based on v3.30.0 with v3.22.0 compatibility references. Not an official release of Zashboard or sing-box.
+An independently maintained, sing-box-only static dashboard derived from [Zashboard](https://github.com/Zephyruso/zashboard) v3.30.0, with v3.22.0 compatibility references. Not an official sing-box or Zashboard release.
 
-基于 Zashboard v3.30.0 的 sing-box 专用轻量化静态前端，保留原作者 Zephyruso 的 MIT 版权与许可证。原始说明见 [README.upstream.md](README.upstream.md)，第三方资源见 [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。首次正式版构建候选；通过许可、历史、实机审核后方可发布。
+基于 Zashboard v3.30.0 的 sing-box 专用轻量化静态前端，支持 Clash、Hybrid 和 Native 三种 API 模式，适用于 Linux、Windows、macOS 和容器等部署环境。保留原作者 Zephyruso 的 MIT 版权及许可证。原始说明见 [README.upstream.md](README.upstream.md)，资源与依赖许可见 [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。
 
-## Features / 功能
+## 功能 / Features
 
-- sing-box Clash API：流量、内存、连接、代理组、延迟、日志、规则及 DNS 诊断。
-- 三图侧栏滚动、多实例、移动端、主题、PWA。无额外后端或宿主机控制。
-- 面板及内核 Stable 版本检查；内核仅提示，绝不自行升级。
-- 面板原生升级需同源 `/ui/`、API 认证、已生效的自有发布地址及完整备份；不会自动升级。
+| 功能 | Clash | Hybrid | Native |
+| --- | --- | --- | --- |
+| 流量、内存、连接与日志 | 支持 | 支持 | 支持 |
+| 代理组、节点选择、关闭连接 | 支持 | 支持 | 支持 |
+| 自定义 URL 延迟测试 | 支持 | 支持 | 不提供 |
+| 内核配置的原生异步测速 | 不提供 | 本版未启用 | 支持 |
+| 规则、DNS 查询及缓存清理 | 支持 | 支持 | 不提供 |
+| 在线面板升级（同源 Clash /ui/） | 支持 | 支持 | 不提供 |
+
+三种模式共用同一静态前端，无额外后端、宿主机管理或自动内核升级。原生接口仅在认证及 API version 4 验证通过后启用；真实互操作测试使用 sing-box 1.14.9。表中为源码实现范围，测试覆盖详见 [收口记录](docs/native-release-closeout.md)。
+
+## 部署 / Deployment
+
+- **Clash：** 保留已有 `experimental.clash_api` 配置，面板填写 Clash API 的地址、端口及 secret。
+- **Hybrid：** 保留 Clash API，另外配置 `services` 中的 Native API（`type: api`）；在后端设置内填入第二个 API 地址及独立 secret，确认两端对应同一内核，并选择实际需要的 Native 功能。
+- **Native：** 可只启用 Native API，无需 Clash 监听端口。通过独立静态站点访问同一份 dist，选择 Native API，填写地址、端口和 secret。该模式不提供 Clash 专属规则、DNS 及面板在线升级入口。
+- 9090（Clash）和 9091（Native）只是示例。实际地址、端口和 CORS origin 均按部署修改。优先使用可信管理网、强 secret 和必要的防火墙限制，禁止公开无认证的控制器。HTTPS 面板应使用兼容的 HTTPS API。
+- 静态文件可通过独立 Web 服务部署；Clash 模式也可使用 `external_ui` 指向 dist 内容。Native API 配置示例和安全边界见 [API 兼容性说明](docs/sing-box-api-compatibility.md)（其中历史开发计划不是当前功能清单）。
+
+### 从旧版在线升级
+
+在现有 Clash 同源 `/ui/` 面板上确认已生效的 `external_ui_download_url` 为：
+
+`https://github.com/wstxwd007/zashboard-sb/releases/latest/download/dist.zip`
+
+先在 UI 目录以外备份旧版文件和配置，再检查新版本并确认升级。保留原下载 detour；旧地址若指向其他项目不可直接升级。内核原生 UI 更新不会校验 ZIP SHA256，也不会自动回滚。结果不确定时，先检查版本和日志，不自动重试。升级仅更新面板，不修改内核或 API 配置。
 
 ## Build / 构建
 
@@ -28,10 +50,6 @@ python3 scripts/release-inventory.py
 python3 scripts/package-static.py
 ```
 
-GitHub Actions `candidate-build.yml` 生成候选 ZIP、SHA256、安全审计、已安装依赖清单及许可文本。保留供应链发布时间策略及 Critical/High 门禁。构建清单包含开发依赖，不等同于精确浏览器 bundle SBOM；零高危告警不等于零风险。
+候选 CI 生成静态 ZIP、SHA256、安全审计、依赖清单和许可文本。保留 Critical/High 门禁和正式发布前的完整性校验。已安装依赖清单包含开发依赖，不等同于精确浏览器 bundle SBOM；零高危告警不等于零风险。
 
-## Deployment / 部署
-
-将 dist ZIP 内容放入 sing-box `external_ui` 指向的目录；先备份旧目录及浏览器设置，核对 SHA256，再在隔离环境验收。不提交 `config.json`、API secret、cache.db 或导出设置。原生 UI 升级使用内核启动时加载的下载地址，不校验 ZIP 哈希，也不自动回滚。原有地址若指向其他项目，不得直接调用升级按钮。
-
-Release 和开源审核步骤见 [docs/RC1-release.md](docs/RC1-release.md)。首次 Stable 的版本号为 1.0.0；构建候选不等于已批准发布。
+正式发布使用既有 `release.yml` 工作流，详见 [发布工程历史说明](docs/RC1-release.md)。候选构建不是正式 Release，不提交真实配置、API secret、cache.db 或导出设置。

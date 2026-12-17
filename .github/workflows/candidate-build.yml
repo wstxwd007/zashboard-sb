@@ -65,3 +65,11 @@ jobs:
           if counts['high'] or counts['critical']:
               raise SystemExit('High/critical dependency advisories remain; do not deploy')
           PY
+      - name: Verify stable release staging without publishing
+        run: |
+          set -euo pipefail
+          name="zashboard-sb-candidate-$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/$name"
+          cp -a artifacts/. "$RUNNER_TEMP/$name/"
+          version="$(node -p 'require("./package.json").version')"
+          python3 scripts/prepare-release.py --artifact "$RUNNER_TEMP/$name" --out "$RUNNER_TEMP/release-preflight" --commit "$GITHUB_SHA" --version "$version"
