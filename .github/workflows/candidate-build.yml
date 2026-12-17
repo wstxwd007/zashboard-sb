@@ -43,3 +43,22 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+      - name: Security gate (high and critical)
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('artifacts')
+          audit = json.loads((root / 'dependency-audit.json').read_text())
+          counts = audit['metadata']['vulnerabilities']
+          code = int((root / 'dependency-audit.exit-code.txt').read_text().strip())
+          advisories = audit['advisories']
+          for severity in ('low', 'moderate', 'high', 'critical'):
+              if counts[severity] != sum(a['severity'] == severity for a in advisories.values()):
+                  raise SystemExit(f'Inconsistent audit count: {severity}')
+          if code not in (0, 1) or (code == 1 and not advisories) or (code == 0 and advisories):
+              raise SystemExit(f'Audit did not complete consistently: {code}')
+          print(counts)
+          if counts['high'] or counts['critical']:
+              raise SystemExit('High/critical dependency advisories remain; do not deploy')
+          PY
