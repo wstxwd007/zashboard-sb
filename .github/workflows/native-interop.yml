@@ -2,7 +2,7 @@ name: Native API isolated interoperability
 'on':
   workflow_dispatch:
   push:
-    branches: ['candidate/api-native-foundation']
+    branches: ['candidate/api-native-foundation', 'candidate/native-proxy-integration']
     paths:
       - 'test/native-api/**'
       - 'src/api/native/**'
@@ -10,6 +10,10 @@ name: Native API isolated interoperability
       - 'src/assembly/connections.ts'
       - 'src/assembly/session.ts'
       - 'src/components/connections/**'
+      - 'src/components/proxies/**'
+      - 'src/assembly/proxies/**'
+      - 'src/views/**'
+      - 'src/components/settings/backend/**'
       - '.github/workflows/native-interop.yml'
 permissions:
   contents: read
