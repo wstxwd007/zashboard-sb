@@ -1,0 +1,127 @@
+// Opt-in integration test using a disposable loopback-only sing-box process.
+// No production addresses, user configuration, or credentials.
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { createConnection, createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { probeNative } from './protocol.mjs'
+
+const binary = resolve(process.argv[2] || './sing-box')
+const expectedVersion = process.argv[3] || '1.14.9'
+const secret = randomBytes(32).toString('hex')
+const origin = 'http://127.0.0.1:19092'
+const dir = await mkdtemp(join(tmpdir(), 'zsb-native-'))
+let child
+let tail = ''
+let exited
+
+async function freePort() {
+  const listener = createServer()
+  await new Promise((resolve, reject) => {
+    listener.once('error', reject)
+    listener.listen(0, '127.0.0.1', resolve)
+  })
+  const port = listener.address().port
+  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()))
+  return port
+}
+
+function tcpReady(port) {
+  return new Promise(resolve => {
+    const socket = createConnection({ host: '127.0.0.1', port })
+    const finish = value => { socket.destroy(); resolve(value) }
+    socket.setTimeout(250)
+    socket.once('connect', () => finish(true))
+    socket.once('timeout', () => finish(false))
+    socket.once('error', () => finish(false))
+  })
+}
+
+try {
+  const port = await freePort()
+  const base = `http://127.0.0.1:${port}`
+  const config = join(dir, 'config.json')
+  await writeFile(config, JSON.stringify({
+    log: { level: 'warn' },
+    outbounds: [{ type: 'direct', tag: 'direct' }],
+    route: { final: 'direct' },
+    services: [{
+      type: 'api', listen: '127.0.0.1', listen_port: port, secret,
+      access_control_allow_origin: [origin], dashboard: false,
+    }],
+  }), { mode: 0o600 })
+
+  const check = spawnSync(binary, ['check', '-c', config], { cwd: dir, encoding: 'utf8', timeout: 10000 })
+  if (check.error || check.status !== 0) {
+    throw new Error('Isolated sing-box configuration check failed: ' + (check.stderr || check.error?.message || check.status))
+  }
+  child = spawn(binary, ['run', '-c', config], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+  exited = new Promise(resolve => child.once('close', resolve))
+  child.on('error', error => { tail = (tail + error.message).slice(-16000) })
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', data => { tail = (tail + data.toString()).slice(-16000) })
+  }
+  let ready = false
+  for (let i = 0; i < 60; i++) {
+    if (child.exitCode !== null || child.signalCode !== null) break
+    if (await tcpReady(port)) { ready = true; break }
+    await delay(100)
+  }
+  assert.ok(ready, 'isolated Native listener did not become ready')
+
+  // Both missing and incorrect credentials must be rejected.
+  for (const rejected of ['', 'invalid-test-secret']) {
+    await assert.rejects(probeNative({ base, secret: rejected, samples: 1 }), /HTTP (401|403)|gRPC status (7|16)/)
+  }
+  // Verify the actual CORS preflight, not merely the Node client's ability to fetch.
+  const cors = await fetch(base + '/daemon.StartedService/GetVersion', {
+    method: 'OPTIONS',
+    headers: {
+      origin,
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'authorization,content-type,x-grpc-web',
+    },
+    signal: AbortSignal.timeout(5000),
+  })
+  assert.ok(cors.ok, 'Native CORS preflight failed')
+  assert.equal(cors.headers.get('access-control-allow-origin'), origin)
+  const allowed = (cors.headers.get('access-control-allow-headers') || '').toLowerCase()
+  for (const header of ['authorization', 'content-type', 'x-grpc-web']) {
+    assert.ok(allowed.split(',').map(x => x.trim()).includes(header), `Missing CORS header: ${header}`)
+  }
+
+  // Sequential short-lived subscriptions verify basic real transport and cleanup.
+  for (let i = 0; i < 2; i++) {
+    const result = await probeNative({ base, secret, samples: 3 })
+    assert.equal(result.version.version.replace(/^sing-box\s+|^v/g, ''), expectedVersion)
+    assert.ok(result.version.apiVersion > 0, 'unexpected API version')
+    assert.equal(result.status.length, 3)
+    assert.ok(result.status.every(x => BigInt(x.memory) > 0n))
+    assert.ok(result.cancelledAfterSamples)
+    console.log(JSON.stringify({
+      pass: i + 1, version: result.version, samples: result.status.length,
+      memoryBytes: result.status.at(-1).memory,
+      goroutines: result.status.at(-1).goroutines,
+    }))
+  }
+  console.log('PASS: isolated Native API authentication, CORS preflight, GetVersion and SubscribeStatus')
+} catch (error) {
+  // Never print a generated token, even if the tested process echoes it.
+  console.error(String(error?.stack || error).replaceAll(secret, '[redacted]'))
+  if (tail) console.error(tail.replaceAll(secret, '[redacted]'))
+  process.exitCode = 1
+} finally {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGTERM')
+    await Promise.race([exited, delay(2000)])
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+      await exited
+    }
+  }
+  await rm(dir, { recursive: true, force: true })
+}
