@@ -179,7 +179,6 @@ if (IPInfoAPI.value === IP_INFO_API.IPIP) {
 export const geoipCountryDatabaseURL = useStorage(
   'config/geoip-country-database-url',
   GEOIP_COUNTRY_DATABASE_URL,
-  GLOBAL,
 )
 export const geoipASNDatabaseURL = useStorage(
   'config/geoip-asn-database-url',
