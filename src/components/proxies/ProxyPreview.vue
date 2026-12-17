@@ -9,7 +9,7 @@
         v-for="node in nodesLatency"
         :key="node.name"
         class="flex size-3 items-center justify-center rounded-sm transition hover:scale-110"
-        :class="getBgColor(node.latency)"
+        :class="node.failure ? 'bg-error' : getBgColor(node.latency)"
         ref="dotsRef"
         @mouseenter="(e) => makeTippy(e, node)"
         @click.stop="$emit('nodeclick', node.name)"
@@ -43,6 +43,10 @@
         }"
       />
       <div
+        class="bg-error"
+        :style="{ width: getPreviewWidth(latencyCounts.failed) }"
+      />
+      <div
         :class="getBgColor(NOT_CONNECTED)"
         :style="{
           width: getPreviewWidth(latencyCounts.notConnected),
@@ -56,10 +60,11 @@
 import { NOT_CONNECTED, PROXY_PREVIEW_TYPE } from '@/constant'
 import { getColorForLatency } from '@/helper'
 import { useTooltip } from '@/composables/use-tooltip'
-import { latencyMapOf } from '@/assembly/proxies'
+import { getLatencyFailure, latencyMapOf } from '@/assembly/proxies'
 import { lowLatency, mediumLatency, proxyPreviewType } from '@/store/settings'
 import { useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   nodes: string[]
@@ -68,6 +73,7 @@ const props = defineProps<{
 }>()
 
 const { showTip } = useTooltip()
+const { t } = useI18n()
 const previewRef = ref<HTMLElement | null>(null)
 const { width } = useElementSize(previewRef)
 
@@ -75,14 +81,19 @@ const widthEnough = computed(() => {
   return width.value > 16 * props.nodes.length
 })
 
-const makeTippy = (e: Event, node: { name: string; latency: number }) => {
+const makeTippy = (e: Event, node: { name: string; latency: number; failure?: 'failed' | 'timeout' }) => {
   const tag = document.createElement('div')
   const name = document.createElement('div')
 
   name.textContent = node.name
   tag.append(name)
 
-  if (node.latency !== NOT_CONNECTED) {
+  if (node.failure) {
+    const status = document.createElement('div')
+    status.textContent = t(node.failure === 'timeout' ? 'latencyTimeout' : 'latencyFailed')
+    status.className = 'text-error'
+    tag.append(status)
+  } else if (node.latency !== NOT_CONNECTED) {
     const latency = document.createElement('div')
 
     latency.textContent = `${node.latency}ms`
@@ -119,7 +130,11 @@ const nodesLatency = computed(() => {
     return []
   }
 
-  return props.nodes.map((name, index) => ({ name, latency: latencyList.value[index] }))
+  return props.nodes.map((name, index) => ({
+    name,
+    latency: latencyList.value[index],
+    failure: getLatencyFailure(name),
+  }))
 })
 const getBgColor = (latency: number) => {
   if (latency === NOT_CONNECTED) {
@@ -134,10 +149,12 @@ const getBgColor = (latency: number) => {
 }
 
 const latencyCounts = computed(() => {
-  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0 }
+  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0, failed: 0 }
 
-  for (const latency of latencyList.value) {
-    if (latency === NOT_CONNECTED) {
+  for (const [index, latency] of latencyList.value.entries()) {
+    if (getLatencyFailure(props.nodes[index])) {
+      counts.failed++
+    } else if (latency === NOT_CONNECTED) {
       counts.notConnected++
     } else if (latency < lowLatency.value) {
       counts.good++

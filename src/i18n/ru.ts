@@ -259,8 +259,10 @@ const ru: LANG_MESSAGE = {
   tableWidthMode: 'Режим ширины таблицы',
   testFailed: 'Тест задержки таймаут',
   testFinishedTip: '{name}\n{number}/{total} Тест завершен',
-  testFinishedResultTip: '{name}\nТест завершен: {success} Успешно, {failed} Таймаут',
-  testFailedTip: '{name}\nТест задержки таймаут',
+  testFinishedResultTip: '{name}\nТест завершен: {success} успешно, {failed} ошибок/таймаутов',
+  latencyTimeout: 'Таймаут',
+  latencyFailed: 'Ошибка',
+  testFailedTip: '{name}\nОшибка или таймаут теста',
   updateFinishedTip: '{number} Обновление завершено',
 
   independentLatencyTest: 'Независимый тест задержки',

@@ -253,8 +253,10 @@ const zh: LANG_MESSAGE = {
   tableWidthMode: '表格宽度模式',
   testFailed: '测速超时',
   testFinishedTip: '{name}\n{number}/{total} 测试完成',
-  testFinishedResultTip: '{name}\n测试完成: {success} 成功，{failed} 超时',
-  testFailedTip: '{name}\n测速超时',
+  testFinishedResultTip: '{name}\n测试完成: {success} 成功，{failed} 失败/超时',
+  latencyTimeout: '超时',
+  latencyFailed: '失败',
+  testFailedTip: '{name}\n测速失败或超时',
   updateFinishedTip: '{number} 更新完成',
 
   independentLatencyTest: '独立延迟测试',

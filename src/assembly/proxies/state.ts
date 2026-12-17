@@ -4,7 +4,19 @@ import { NOT_CONNECTED, PROXY_TYPE, TEST_URL } from '@/constant'
 import { groupTestUrls, independentLatencyTest, speedtestUrl } from '@/store/settings'
 import type { Proxy, ProxyProvider } from '@/types'
 import { last } from 'lodash'
-import { computed, effectScope, ref, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, effectScope, reactive, ref, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+
+import { createLatencyResults, type TestResult } from './latency-results'
+
+const dashboardResults = reactive(new Map<string, TestResult>())
+export const dashboardLatencyResults = createLatencyResults(dashboardResults)
+export const getDashboardLatencyResult = (name: string) =>
+  dashboardResults.get(getNowProxyNodeName(name))
+
+export const getLatencyFailure = (name: string) => {
+  const status = getDashboardLatencyResult(name)?.status
+  return status === 'failed' || status === 'timeout' ? status : undefined
+}
 
 export const proxyGroupList = ref<string[]>([])
 export const proxyMap = ref<Record<string, Proxy>>({})
@@ -69,7 +81,7 @@ const getLatencyMap = (testUrl: string) => {
         const result: LatencyMap = new Map()
 
         for (const name of Object.keys(proxyMap.value)) {
-          result.set(name, getLatencyFromHistory(readHistory(name, testUrl)))
+          result.set(name, getDashboardLatencyResult(name)?.delay ?? getLatencyFromHistory(readHistory(name, testUrl)))
         }
 
         return result
@@ -137,7 +149,10 @@ export const getNowProxyNodeName = (name: string) => {
     return name
   }
 
+  const visited = new Set<string>()
   while (node.now && node.now !== node.name) {
+    if (visited.has(node.name)) return node.name
+    visited.add(node.name)
     const nextNode = proxyMap.value[node.now]
 
     if (!nextNode) {
