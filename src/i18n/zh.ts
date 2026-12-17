@@ -37,6 +37,9 @@ const zh: LANG_MESSAGE = {
   sbNativeConnected: "原生统计已连接",
   sbNativeFallback: "原生接口验证失败，当前使用 Clash 统计。",
   sbNativeFailed: "原生统计已中断，显示值可能过期。请重试或关闭原生统计。",
+  sbNativeConnectionsPreview: "使用原生连接事件（预览；停用按连接时长自动关闭 UDP）",
+  sbNativeConnectionsConnected: "原生连接事件已连接",
+  sbNativeConnectionsFailed: "原生连接流已中断，活动列表已清空，请手动重试。",
 
   setup: '配置',
   overview: '概览',

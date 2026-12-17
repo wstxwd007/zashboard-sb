@@ -18,7 +18,7 @@
     "test:setup": "node test/setup.mjs",
     "test:verify": "node test/verify.mjs",
     "type-check": "vue-tsc --build --force",
-    "test:sb": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/singbox-contract.test.mjs test/singbox-lite.test.mjs test/candidate4.test.mjs test/release-contract.test.mjs test/performance-contract.test.mjs test/native-api-contract.test.mjs test/native-ownership.test.mjs test/native-connections.test.mjs",
+    "test:sb": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/singbox-contract.test.mjs test/singbox-lite.test.mjs test/candidate4.test.mjs test/release-contract.test.mjs test/performance-contract.test.mjs test/native-api-contract.test.mjs test/native-ownership.test.mjs test/native-connections.test.mjs test/native-connection-view.test.mjs",
     "package:sb": "python3 scripts/package-static.py"
   },
   "dependencies": {

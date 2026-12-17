@@ -13,7 +13,7 @@ function displayNumber(value: bigint) {
   return Number(value < 0n ? 0n : value)
 }
 
-export function createNativeMetrics(client: Client, onState: (state: State) => void) {
+export function createNativeMetrics(client: Client, onState: (state: State) => void, ownsTotals = false) {
   const shared = createSharedStatus<NativeStatus>(async (signal, emit) => {
     for await (const sample of client.status(signal)) {
       if (!sample.trafficAvailable) throw new Error('Native traffic statistics unavailable')
@@ -32,6 +32,7 @@ export function createNativeMetrics(client: Client, onState: (state: State) => v
     traffic: () => map<TrafficSample>(sample => ({
       up: displayNumber(sample.uplink),
       down: displayNumber(sample.downlink),
+      ...(ownsTotals ? { upTotal: displayNumber(sample.uplinkTotal), downTotal: displayNumber(sample.downlinkTotal) } : {}),
     })),
     memory: () => map<MemorySample>(sample => ({ inuse: displayNumber(sample.memory) })),
   }
@@ -47,11 +48,13 @@ export function createNativeMetrics(client: Client, onState: (state: State) => v
 let generation = 0
 let client: Client | undefined
 let source: ReturnType<typeof createNativeMetrics> | undefined
+let connectionClient: Client | undefined
 
 export function stopNativeMetrics() {
   generation++
   client?.dispose()
   client = undefined
+  connectionClient = undefined
   void source?.dispose()
   source = undefined
   nativeMetricsState.value = 'idle'
@@ -74,7 +77,8 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
     // Matching versions do not prove identity; the operator must explicitly attest pairing.
     source = createNativeMetrics(next, state => {
       if (token === generation) nativeMetricsState.value = state
-    })
+    }, config.connections === true)
+    if (config.connections === true) connectionClient = next
   } catch {
     if (token !== generation) return
     client?.dispose()
@@ -84,3 +88,5 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
 }
 
 export const nativeMetrics = () => source?.metrics
+
+export const nativeConnectionClient = () => connectionClient

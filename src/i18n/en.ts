@@ -35,6 +35,9 @@ const en = {
   sbNativeConnected: "Native statistics connected",
   sbNativeFallback: "Native verification failed; using Clash statistics.",
   sbNativeFailed: "Native statistics interrupted; displayed values may be stale. Retry or disable Native statistics.",
+  sbNativeConnectionsPreview: "Use Native connection events (preview; disables age-based UDP auto-close)",
+  sbNativeConnectionsConnected: "Native connection events connected",
+  sbNativeConnectionsFailed: "Native connection stream interrupted. Active list cleared; retry explicitly.",
 
   setup: 'Setup',
   overview: 'Overview',

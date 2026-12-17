@@ -37,6 +37,9 @@ const zhTW: LANG_MESSAGE = {
   sbNativeConnected: "原生統計已連接",
   sbNativeFallback: "原生介面驗證失敗，目前使用 Clash 統計。",
   sbNativeFailed: "原生統計已中斷，顯示值可能過期。請重試或關閉原生統計。",
+  sbNativeConnectionsPreview: "使用原生連線事件（預覽；停用依連線時間自動關閉 UDP）",
+  sbNativeConnectionsConnected: "原生連線事件已連接",
+  sbNativeConnectionsFailed: "原生連線流已中斷，活動列表已清空，請手動重試。",
 
   setup: '配置',
   overview: '概覽',

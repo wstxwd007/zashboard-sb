@@ -9,6 +9,10 @@ import dayjs from 'dayjs'
 import * as ipaddr from 'ipaddr.js'
 import { ref, shallowRef, watch } from 'vue'
 import { driver, type ConnectionAccessor, type ConnectionsFilter } from './driver'
+import { nativeConnectionClient } from './driver/native-metrics'
+import { createNativeConnectionState } from './driver/native-connections'
+import { toConnectionView } from './driver/native-connection-view'
+import type { NativeWireConnection } from '@/api/native/client'
 
 export type ConnectionDisplayOptions = {
   mode: 'card' | 'table'
@@ -25,10 +29,22 @@ export const isPaused = ref(false)
 
 export const connectionAccessor = (): ConnectionAccessor => driver().connections.accessor
 
-export const disconnectById = (id: string) => driver().connections.disconnect(id)
+export const nativeConnectionsState = ref<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
 
-export const disconnectAll = (filter?: ConnectionsFilter) =>
-  driver().connections.disconnectAll(filter)
+export const disconnectById = async (id: string) => {
+  const client = nativeConnectionClient()
+  if (!client) return driver().connections.disconnect(id)
+  if (nativeConnectionsState.value !== 'connected') throw new Error('Native connection stream unavailable')
+  await client.closeConnection(id)
+}
+
+export const disconnectAll = async (filter?: ConnectionsFilter) => {
+  const client = nativeConnectionClient()
+  if (!client) return driver().connections.disconnectAll(filter)
+  if (nativeConnectionsState.value !== 'connected') throw new Error('Native connection stream unavailable')
+  if (filter) throw new Error('Native filtered close-all is unsupported')
+  await client.closeAllConnections()
+}
 
 export const blockConnectionById = (id: string) => driver().connections.block(id)
 
@@ -36,6 +52,57 @@ let cancel: (() => void) | undefined
 
 export const initConnections = () => {
   stopConnections()
+
+  const native = nativeConnectionClient()
+  if (native) {
+    const state = createNativeConnectionState<NativeWireConnection>(500)
+    const stream = state.begin()
+    const controller = new AbortController()
+    nativeConnectionsState.value = 'connecting'
+    const publish = (reset: boolean) => {
+      if (isPaused.value) return
+      const snapshot = state.snapshot()
+      const active = snapshot.active.flatMap(row => {
+        const view = toConnectionView(row)
+        return view ? [view] : []
+      })
+      const closed = snapshot.closed.flatMap(row => {
+        const view = toConnectionView(row)
+        return view ? [view] : []
+      })
+      const known = new Set(closedConnections.value.map(connection => connection.id))
+      closedBatch.value = reset ? [] : closed.filter(connection => !known.has(connection.id))
+      activeConnections.value = active
+      closedConnections.value = closed
+    }
+    const resume = watch(isPaused, paused => {
+      if (!paused && nativeConnectionsState.value === 'connected') publish(true)
+    })
+    cancel = () => {
+      controller.abort()
+      resume()
+      stream.stop()
+    }
+    void (async () => {
+      try {
+        for await (const batch of native.connections(controller.signal)) {
+          if (controller.signal.aborted) return
+          stream.apply(batch)
+          nativeConnectionsState.value = 'connected'
+          publish(batch.reset)
+        }
+        if (!controller.signal.aborted) throw new Error('Native connection stream ended')
+      } catch {
+        if (controller.signal.aborted) return
+        activeConnections.value = []
+        closedBatch.value = []
+        nativeConnectionsState.value = 'failed'
+      }
+    })()
+    // The legacy age-based UDP disconnect is not a real idle detector.
+    // Do not automatically execute it against the new connection channel.
+    return
+  }
 
   const accessor = connectionAccessor()
   const source = driver().connections.subscribe()
@@ -112,6 +179,7 @@ export const initConnections = () => {
 export const stopConnections = () => {
   cancel?.()
   cancel = undefined
+  nativeConnectionsState.value = 'idle'
   activeConnections.value = []
   closedConnections.value = []
   closedBatch.value = []

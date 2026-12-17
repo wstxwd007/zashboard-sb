@@ -11,7 +11,7 @@ export type Backend = {
   uuid: string
   label?: string
   /** Experimental paired Native status source; other operations remain Clash. */
-  nativeMetrics?: { endpoint: string; secret: string; paired: boolean }
+  nativeMetrics?: { endpoint: string; secret: string; paired: boolean; connections?: boolean }
   disableUpgradeCore?: boolean
   disableTunMode?: boolean
 }
@@ -149,6 +149,8 @@ export type ClashConnectionRawMessage = {
 export type ConnectionRawMessage = ClashConnectionRawMessage
 
 export type Connection = ConnectionRawMessage & {
+  nativeClosedAt?: number
+  nativeFinalTotalsKnown?: boolean
   downloadSpeed: number
   uploadSpeed: number
 }

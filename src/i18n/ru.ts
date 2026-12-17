@@ -37,6 +37,9 @@ const ru: LANG_MESSAGE = {
   sbNativeConnected: "Нативная статистика подключена",
   sbNativeFallback: "Проверка Native API не прошла; используется статистика Clash.",
   sbNativeFailed: "Нативная статистика прервана; значения могут быть устаревшими. Повторите подключение или отключите её.",
+  sbNativeConnectionsPreview: "Нативные события соединений (предпросмотр; отключает закрытие UDP по возрасту)",
+  sbNativeConnectionsConnected: "Нативные события соединений подключены",
+  sbNativeConnectionsFailed: "Поток соединений прерван, активный список очищен. Повторите подключение.",
 
   setup: 'Настройка',
   overview: 'Обзор',

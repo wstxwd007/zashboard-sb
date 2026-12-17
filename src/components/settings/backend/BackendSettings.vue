@@ -24,6 +24,10 @@
               </div>
             </div>
             <BackendSwitch :show-actions="false" />
+            <div v-if="nativeConnectionsState !== 'idle'" :data-native-connections="nativeConnectionsState" class="px-1 text-xs">
+              {{ $t(nativeConnectionLabels[nativeConnectionsState]) }}
+              <button v-if="nativeConnectionsState === 'failed'" class="btn btn-xs" @click="startBackendSession()">{{ $t('refresh') }}</button>
+            </div>
             <div v-if="nativeMetricsState !== 'idle'" :data-native-metrics="nativeMetricsState" class="flex flex-wrap items-center gap-2 px-1 text-xs">
               <span :class="['fallback', 'failed'].includes(nativeMetricsState) ? 'text-warning' : ''">{{ $t(nativeMetricsLabels[nativeMetricsState]) }}</span>
               <button v-if="['fallback', 'failed'].includes(nativeMetricsState)" class="btn btn-xs" @click="startBackendSession()">{{ $t('refresh') }}</button>
@@ -78,6 +82,7 @@
 
 <script setup lang="ts">
 import { can } from '@/assembly/backend'
+import { nativeConnectionsState } from '@/assembly/connections'
 import { nativeMetricsState } from '@/assembly/driver/native-metrics'
 import { startBackendSession } from '@/assembly/session'
 import { coreBrand } from '@/assembly/version'
@@ -92,6 +97,7 @@ import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
 import { computed } from 'vue'
 
 const nativeMetricsLabels = { idle: 'sbNativeMetricsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnected', fallback: 'sbNativeFallback', failed: 'sbNativeFailed' } as const
+const nativeConnectionLabels = { idle: 'sbNativeConnectionsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnectionsConnected', failed: 'sbNativeConnectionsFailed' } as const
 const k = BACKEND_ITEM_KEYS
 const isVisibleBackendSwitch = useIsSettingVisible(k.backend)
 const isVisibleDnsQuery = useIsSettingVisible(k.DNSQuery)

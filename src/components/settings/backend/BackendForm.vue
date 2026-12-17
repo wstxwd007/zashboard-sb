@@ -81,6 +81,10 @@
           <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.paired" />
           {{ $t('sbNativePairConfirm') }}
         </label>
+        <label class="flex items-start gap-2 text-xs">
+          <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.connections" />
+          {{ $t('sbNativeConnectionsPreview') }}
+        </label>
       </template>
     </div>
   </div>
