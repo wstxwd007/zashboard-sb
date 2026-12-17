@@ -11,7 +11,7 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +22,8 @@ jobs:
         env:
           HUSKY: '0'
         run: pnpm install --frozen-lockfile
+      - name: Build dashboard for browser interoperability
+        run: pnpm build
       - name: Download and verify pinned official sing-box release
         shell: bash
         run: |
@@ -38,5 +40,7 @@ jobs:
           test -x "$binary"
           "$binary" version
           echo "ZSB_NATIVE_BINARY=$binary" >> "$GITHUB_ENV"
-      - name: Run real read-only gRPC-Web smoke test
+      - name: Run real gRPC-Web and dashboard browser smoke test
+        env:
+          ZSB_NATIVE_BROWSER: '1'
         run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9

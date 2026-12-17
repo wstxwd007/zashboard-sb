@@ -32,8 +32,6 @@ export function createNativeMetrics(client: Client, onState: (state: State) => v
     traffic: () => map<TrafficSample>(sample => ({
       up: displayNumber(sample.uplink),
       down: displayNumber(sample.downlink),
-      upTotal: displayNumber(sample.uplinkTotal),
-      downTotal: displayNumber(sample.downlinkTotal),
     })),
     memory: () => map<MemorySample>(sample => ({ inuse: displayNumber(sample.memory) })),
   }

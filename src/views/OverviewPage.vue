@@ -4,6 +4,7 @@
     :style="padding"
   >
     <OverviewCtrl />
+    <div v-if="nativeMetricsState === 'failed'" role="alert" class="text-warning px-3 py-2 text-sm">{{ $t('sbNativeFailed') }}</div>
     <div class="flex flex-col gap-3 p-3">
       <component
         v-for="item in visibleCards"
@@ -15,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { nativeMetricsState } from '@/assembly/driver/native-metrics'
 import OverviewCtrl from '@/components/controls/OverviewCtrl.vue'
 import ChartsCard from '@/components/overview/ChartsCard.vue'
 import ConnectionHistory from '@/components/overview/ConnectionHistory.vue'

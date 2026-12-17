@@ -11,10 +11,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { probeNative } from './protocol.mjs'
 import { createNativeClient } from '../../src/api/native/client.ts'
 import { createNativeConnectionState } from '../../src/assembly/driver/native-connections.ts'
+import { verifyDashboardBrowser } from './real-browser.mjs'
 
 const binary = resolve(process.argv[2] || './sing-box')
 const expectedVersion = process.argv[3] || '1.14.9'
 const secret = randomBytes(32).toString('hex')
+const clashSecret = randomBytes(32).toString('hex')
 const origin = 'http://127.0.0.1:19092'
 const dir = await mkdtemp(join(tmpdir(), 'zsb-native-'))
 let child
@@ -45,12 +47,18 @@ function tcpReady(port) {
 
 try {
   const port = await freePort()
+  let clashPort = await freePort()
+  while (clashPort === port) clashPort = await freePort()
   const base = `http://127.0.0.1:${port}`
   const config = join(dir, 'config.json')
   await writeFile(config, JSON.stringify({
     log: { level: 'warn' },
     outbounds: [{ type: 'direct', tag: 'direct' }],
     route: { final: 'direct' },
+    experimental: { clash_api: {
+      external_controller: `127.0.0.1:${clashPort}`, secret: clashSecret,
+      access_control_allow_origin: [origin],
+    } },
     services: [{
       type: 'api', listen: '127.0.0.1', listen_port: port, secret,
       access_control_allow_origin: [origin], dashboard: false,
@@ -150,10 +158,13 @@ try {
     client.dispose()
   }
   console.log('PASS: isolated Native API authentication, CORS preflight, GetVersion and SubscribeStatus')
+  if (process.env.ZSB_NATIVE_BROWSER === '1') {
+    await verifyDashboardBrowser({ origin, base, secret, clashPort, clashSecret })
+  }
 } catch (error) {
   // Never print a generated token, even if the tested process echoes it.
-  console.error(String(error?.stack || error).replaceAll(secret, '[redacted]'))
-  if (tail) console.error(tail.replaceAll(secret, '[redacted]'))
+  console.error(String(error?.stack || error).replaceAll(secret, '[redacted]').replaceAll(clashSecret, '[redacted]'))
+  if (tail) console.error(tail.replaceAll(secret, '[redacted]').replaceAll(clashSecret, '[redacted]'))
   process.exitCode = 1
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) {

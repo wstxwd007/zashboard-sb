@@ -24,7 +24,7 @@
               </div>
             </div>
             <BackendSwitch :show-actions="false" />
-            <div v-if="nativeMetricsState !== 'idle'" class="flex flex-wrap items-center gap-2 px-1 text-xs">
+            <div v-if="nativeMetricsState !== 'idle'" :data-native-metrics="nativeMetricsState" class="flex flex-wrap items-center gap-2 px-1 text-xs">
               <span :class="['fallback', 'failed'].includes(nativeMetricsState) ? 'text-warning' : ''">{{ $t(nativeMetricsLabels[nativeMetricsState]) }}</span>
               <button v-if="['fallback', 'failed'].includes(nativeMetricsState)" class="btn btn-xs" @click="startBackendSession()">{{ $t('refresh') }}</button>
             </div>
