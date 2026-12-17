@@ -1,6 +1,6 @@
 {
   "name": "zashboard-sb",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "description": "A sing-box-only dashboard based on Zashboard 3.30.0",
   "license": "MIT",
   "type": "module",

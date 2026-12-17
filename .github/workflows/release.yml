@@ -91,5 +91,5 @@ jobs:
           args=(--draft --target "$GITHUB_SHA" --title "Zashboard-SB $tag" --notes "Approved release from $GITHUB_SHA. See attached dependency audit, inventory and SHA256. Native UI upgrade does not verify hashes or roll back.")
           if [[ "$VERSION" == *-rc.* ]]; then args+=(--prerelease --latest=false); else args+=(--latest); fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${args[@]}"
-          gh release upload "$tag" dist.zip dist.zip.sha256 release-manifest.json installed-dependencies.cdx.json dependency-licenses.json build-metrics.json dependency-audit.json --repo "$GITHUB_REPOSITORY"
+          gh release upload "$tag" dist.zip dist.zip.sha256 release-manifest.json installed-dependencies.cdx.json dependency-licenses.json build-metrics.json dependency-audit.json bundle-license-review.json --repo "$GITHUB_REPOSITORY"
           if [[ "$VERSION" == *-rc.* ]]; then gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false; else gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest; fi

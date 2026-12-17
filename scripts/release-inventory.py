@@ -73,6 +73,22 @@ def bundle_license_review(rows, report):
             'limitations': 'Non-matches are not proof of absence; CSS, copied assets, worker builds and inlined code need separate review.'}
 
 
+
+def workbox_marker_review(root):
+    """Compare positive version marker evidence; not a byte identity or SBOM proof."""
+    pattern = re.compile(r'workbox:[a-z-]+:[0-9]+\.[0-9]+\.[0-9]+')
+    emitted = sorted({m for f in (root/'dist').glob('workbox-*.js') for m in pattern.findall(f.read_text(encoding='utf-8'))})
+    installed = []
+    for directory in sorted((root/'node_modules/.pnpm').glob('workbox-*/node_modules/workbox-*')):
+        if directory.is_symlink() or not (directory/'package.json').is_file():
+            continue
+        info = json.loads((directory/'package.json').read_text(encoding='utf-8'))
+        markers = sorted({m for f in (directory/'_version.js', directory/'_version.mjs', directory/'src/_version.ts') if f.is_file() for m in pattern.findall(f.read_text(encoding='utf-8'))})
+        installed.append({'name':info['name'], 'version':info['version'], 'markers':markers})
+    known = {m for row in installed for m in row['markers']}
+    return {'emitted_markers':emitted, 'installed_markers':installed, 'unmatched_emitted_markers':sorted(set(emitted)-known), 'status':'MANUAL_REVIEW_REQUIRED', 'limitations':'Marker match is not byte identity or complete dependency coverage.'}
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     rows, bom, notices = inventory(root)
@@ -85,6 +101,7 @@ def main():
     review = bundle_license_review(rows, report)
     (out/'bundle-license-review.json').write_text(json.dumps(review, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     bundle_path.unlink()  # build evidence stays in CI artifacts, not the served UI
+    (out/'workbox-marker-review.json').write_text(json.dumps(workbox_marker_review(root), indent=2)+'\n', encoding='utf-8')
     text = ['Installed npm dependency notices (includes build tools; review required).\n']
     for (name, version, filename, digest), content in sorted(notices.items()):
         text.append(f'\n===== {name}@{version} / {filename} / SHA256 {digest} =====\n{content}\n')

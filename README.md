@@ -2,7 +2,7 @@
 
 An independently maintained, sing-box-only derivative of [Zashboard](https://github.com/Zephyruso/zashboard), based on v3.30.0 with v3.22.0 compatibility references. Not an official release of Zashboard or sing-box.
 
-基于 Zashboard v3.30.0 的 sing-box 专用轻量化静态前端，保留原作者 Zephyruso 的 MIT 版权与许可证。原始说明见 [README.upstream.md](README.upstream.md)，第三方资源见 [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。当前为 RC1 研发候选；公开前需通过许可、历史和实机审核。
+基于 Zashboard v3.30.0 的 sing-box 专用轻量化静态前端，保留原作者 Zephyruso 的 MIT 版权与许可证。原始说明见 [README.upstream.md](README.upstream.md)，第三方资源见 [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md)。首次正式版构建候选；通过许可、历史、实机审核后方可发布。
 
 ## Features / 功能
 
@@ -34,4 +34,4 @@ GitHub Actions `candidate-build.yml` 生成候选 ZIP、SHA256、安全审计、
 
 将 dist ZIP 内容放入 sing-box `external_ui` 指向的目录；先备份旧目录及浏览器设置，核对 SHA256，再在隔离环境验收。不提交 `config.json`、API secret、cache.db 或导出设置。原生 UI 升级使用内核启动时加载的下载地址，不校验 ZIP 哈希，也不自动回滚。原有地址若指向其他项目，不得直接调用升级按钮。
 
-Release 和开源审核步骤见 [docs/RC1-release.md](docs/RC1-release.md)。当前尚未批准公开，不应把 RC1 当成 Stable 发布。
+Release 和开源审核步骤见 [docs/RC1-release.md](docs/RC1-release.md)。首次 Stable 的版本号为 1.0.0；构建候选不等于已批准发布。

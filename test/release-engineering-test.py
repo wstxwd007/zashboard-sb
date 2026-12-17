@@ -8,6 +8,7 @@ def module(name, path):
 
 release=module('release','scripts/prepare-release.py')
 inv=module('inventory','scripts/release-inventory.py')
+collector=module('collector','scripts/collect-release-licenses.py')
 
 class ReleaseTest(unittest.TestCase):
     def fixture(self, root, extra=None, high=0, wrong=False, bad_marker=False):
@@ -23,6 +24,7 @@ class ReleaseTest(unittest.TestCase):
         (src/'dependency-audit.exit-code.txt').write_text(str(int(bool(high))))
         (src/'installed-dependencies.cdx.json').write_text(json.dumps({'components':[{'name':'fixture'}],'metadata':{'component':{'version':version}}}))
         (src/'dependency-licenses.json').write_text('[{"name":"fixture"}]')
+        (src/'bundle-license-review.json').write_text(json.dumps({'main_chunk_packages':[{'name':'fixture','version':'1'}], 'unresolved_module_ids':0,'unmatched_chunk_packages':[],'missing_license_text_or_declaration':[]}))
         return src,commit,version
     def run_case(self, expected=None, **kwargs):
         with tempfile.TemporaryDirectory() as d:
@@ -39,6 +41,18 @@ class ReleaseTest(unittest.TestCase):
     def test_hash(self): self.run_case(wrong=True)
     def test_marker(self): self.run_case(bad_marker=True)
     def test_version(self): self.run_case(expected='1.0.0')
+    def test_bundle_review_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); src,commit,version=self.fixture(root)
+            review=src/'bundle-license-review.json'; data=json.loads(review.read_text()); data['unresolved_module_ids']=1; review.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError,'Main bundle'): release.prepare(src,root/'out',commit,version)
+    def test_stable_requires_font_notices(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src,commit,version=self.fixture(root)
+            new='1.0.0'; old=next(src.glob('*.zip')); archive=src/f'Zashboard-SB-v{new}-dist.zip'; old.rename(archive)
+            metrics=json.loads((src/'build-metrics.json').read_text()); metrics['version']=new; (src/'build-metrics.json').write_text(json.dumps(metrics)); (src/(archive.name+'.sha256')).write_text(metrics['sha256'])
+            with self.assertRaisesRegex(ValueError,'Missing font license'): release.prepare(src,root/'out',commit,new)
+
     def test_inventory_actual_manifest_and_license(self):
         with tempfile.TemporaryDirectory() as d:
             r=Path(d); (r/'package.json').write_text('{"name":"fixture","version":"1.0.0","dependencies":{"@scope/x":"1"}}')
@@ -56,6 +70,25 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(result['status'],'MANUAL_REVIEW_REQUIRED')
         self.assertEqual(result['unmatched_chunk_packages'],[{'name':'other','version':'1'}])
         with self.assertRaises(ValueError): inv.bundle_license_review(rows,{'scope':'fixture','unresolved':0,'packages':[]})
+
+    def test_workbox_marker_differs_from_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Path(d); (r/'dist').mkdir(); (r/'dist/workbox-test.js').write_text('self["workbox:core:7.4.0"]')
+            p=r/'node_modules/.pnpm/workbox-core@7.4.1/node_modules/workbox-core';p.mkdir(parents=True)
+            (p/'package.json').write_text('{"name":"workbox-core","version":"7.4.1"}')
+            (p/'_version.js').write_text('self["workbox:core:7.4.0"]')
+            result=inv.workbox_marker_review(r)
+            self.assertEqual(result['unmatched_emitted_markers'],[])
+            self.assertEqual(result['installed_markers'][0]['version'],'7.4.1')
+            (p/'_version.js').write_text('self["workbox:core:7.4.1"]')
+            self.assertEqual(inv.workbox_marker_review(r)['unmatched_emitted_markers'],['workbox:core:7.4.0'])
+    def test_license_blob_verification(self):
+        import base64
+        data=b'license fixture'
+        entry={'type':'file','encoding':'base64','content':base64.b64encode(data).decode(),'size':len(data),'sha':collector.blob_hash(data)}
+        self.assertEqual(collector.decoded(entry),data)
+        entry['sha']='0'*40
+        with self.assertRaises(ValueError): collector.decoded(entry)
 
     def test_inventory_missing_direct_dependency_fails(self):
         with tempfile.TemporaryDirectory() as d:

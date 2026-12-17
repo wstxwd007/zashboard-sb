@@ -19,6 +19,9 @@ def prepare(src, out, commit, expected_version=None):
     for level in ('info','low','moderate','high','critical'):
         if counts[level]!=sum(a['severity']==level for a in advisories.values()):raise ValueError('Audit counts inconsistent')
     if counts['high'] or counts['critical']:raise ValueError('Security gate failed')
+    review=json.loads((src/'bundle-license-review.json').read_text(encoding='utf-8'))
+    if not review['main_chunk_packages'] or review['unresolved_module_ids'] or review['unmatched_chunk_packages'] or any(row['main_chunk_module_seen'] for row in review['missing_license_text_or_declaration']):
+        raise ValueError('Main bundle license evidence incomplete')
     with zipfile.ZipFile(archive) as z:
         names=set(); normalized=set(); total=0
         for item in z.infolist():
@@ -30,6 +33,10 @@ def prepare(src, out, commit, expected_version=None):
             if p.name.lower() in ('config.json','zashboard-settings.json','cache.db','.env') or p.suffix.lower() in ('.pem','.key','.db','.map'):raise ValueError('Unexpected sensitive ZIP entry')
             names.add(item.filename); normalized.add(norm)
         if not {'index.html','LICENSE.txt','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt','zashboard-sb-version.json'}.issubset(names) or z.testzip():raise ValueError('Incomplete or corrupt distribution')
+        if '-' not in version:
+            for name in ('Noto-OFL-1.1.txt','Mozilla-Twemoji-LICENSE.md','Twemoji-GRAPHICS-LICENSE.txt','Apache-2.0.txt'):
+                path='licenses/'+name
+                if path not in names or len(z.read(path)) < 100: raise ValueError('Missing font license notice: '+path)
         marker=json.loads(z.read('zashboard-sb-version.json'))
         if marker != {'project':'Zashboard-SB','version':version}: raise ValueError('Version marker mismatch')
         if not any(x.startswith('assets/') and x.endswith('.js') for x in names):raise ValueError('Missing JavaScript')
@@ -37,7 +44,7 @@ def prepare(src, out, commit, expected_version=None):
     licenses=json.loads((src/'dependency-licenses.json').read_text(encoding='utf-8'))
     if not bom.get('components') or not licenses or bom['metadata']['component']['version'] != version: raise ValueError('Dependency inventory missing or mismatched')
     out.mkdir(parents=True)
-    for name in ('installed-dependencies.cdx.json','dependency-licenses.json','build-metrics.json','dependency-audit.json'): shutil.copyfile(src/name,out/name)
+    for name in ('installed-dependencies.cdx.json','dependency-licenses.json','build-metrics.json','dependency-audit.json','bundle-license-review.json'): shutil.copyfile(src/name,out/name)
     shutil.copyfile(archive,out/'dist.zip');(out/'dist.zip.sha256').write_text(f'{sha}  dist.zip\n',encoding='ascii')
     manifest={'project':'Zashboard-SB','version':version,'commit':commit,'asset':'dist.zip','sha256':sha,'bytes':archive.stat().st_size,'audit':counts,'status':'ARTIFACT_CHECKED_NOT_SIGNATURE'}
     (out/'release-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
