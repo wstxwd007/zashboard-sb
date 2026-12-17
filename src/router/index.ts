@@ -82,6 +82,7 @@ const setTitleByName = (name: string | symbol | undefined) => {
 
 router.beforeEach((to, from) => {
   resolvePageTransition(to, from)
+  if (to.name === ROUTE_NAME.rules && activeBackend.value?.type === 'native') return { name: ROUTE_NAME.proxies }
 
   if (!activeBackend.value && to.name !== ROUTE_NAME.setup) {
     router.push({ name: ROUTE_NAME.setup, query: to.query })
@@ -93,6 +94,7 @@ router.afterEach((to) => {
 })
 
 watch([language, activeBackend], () => {
+  if (activeBackend.value?.type === 'native' && router.currentRoute.value.name === ROUTE_NAME.rules) void router.replace({ name: ROUTE_NAME.proxies })
   setTimeout(() => {
     setTitleByName(router.currentRoute.value.name)
   })

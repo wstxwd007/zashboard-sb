@@ -78,6 +78,7 @@ export const queryDNSAPI = (params: { name: string; type: string }) => {
 
 export const createClashWebSocket = <T>(url: string, searchParams?: Record<string, string>) => {
   const backend = activeBackend.value!
+  if (!backend || backend.type !== 'clash') throw new Error('Clash stream unavailable for this backend')
   const resurl = new URL(`${getUrlFromBackend(backend).replace('http', 'ws')}/${url}`)
 
   resurl.searchParams.append('token', backend.password || '')

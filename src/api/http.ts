@@ -5,6 +5,11 @@ import axios, { AxiosError } from 'axios'
 import { nextTick } from 'vue'
 axios.interceptors.request.use((config) => {
   const backend = activeBackend.value
+  if (backend?.type === 'native') {
+    if (!config.url || !/^https?:\/\//i.test(config.url)) throw new Error('Clash request unavailable for Native backend')
+    delete config.headers['Authorization']
+    return config
+  }
   if (backend) {
     config.baseURL = getUrlFromBackend(backend)
     if (backend.password) config.headers['Authorization'] = 'Bearer ' + backend.password

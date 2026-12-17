@@ -21,10 +21,11 @@ export const startBackendSession = async () => {
   rules.value = []; ruleProviderList.value = []
   await probeActiveBackend()
   if (token !== generation || !activeBackend.value || core.value !== Core.Singbox) return
+  const backend = activeBackend.value
+  const ready = await prepareNativeMetrics(backend, version.value)
+  if (token !== generation || activeBackend.value !== backend || !ready) return
   void fetchConfigs().catch(() => {})
-  void fetchRules().catch(() => {})
-  await prepareNativeMetrics(activeBackend.value, version.value)
-  if (token !== generation) return
+  if (backend.type === 'clash') void fetchRules().catch(() => {})
   const proxyClient = nativeProxyClient()
   if (proxyClient) startNativeProxies(proxyClient, () => { if (token === generation) void fetchProxies().catch(() => {}) })
   else void refreshProxiesAutomatically().catch(() => {})

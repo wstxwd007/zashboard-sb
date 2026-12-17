@@ -26,6 +26,7 @@ export const fetchProxies = async () => {
   const nowTime = ++fetchTime
 
   const native = nativeProxies()
+  if (backend?.type === 'native' && !native) return
   const { proxies, providers } = await (native ? native.fetch() : driver().proxies.fetch())
 
   if (fetchTime !== nowTime || activeBackend.value !== backend) {
@@ -107,6 +108,7 @@ export const handlerProxySelect = async (proxyGroupName: string, proxyName: stri
     if (activeBackend.value !== backend) return
     const native = nativeProxies()
     if (native) await native.select(proxyGroupName, proxyName)
+    else if (backend?.type === 'native') throw new Error('Native proxy session unavailable')
     else await driver().proxies.select(proxyGroupName, proxyName)
     if (activeBackend.value !== backend || !proxyMap.value[proxyGroupName]) return
     if (!native) proxyMap.value[proxyGroupName].now = proxyName

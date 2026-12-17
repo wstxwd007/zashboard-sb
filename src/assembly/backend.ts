@@ -4,7 +4,8 @@ import { ref } from 'vue'
 
 export enum Core { Singbox = 'singbox', Unknown = 'unknown' }
 export const core = ref<Core>(Core.Unknown)
-export const resetCore = () => { core.value = Core.Unknown }
+export const nativeModeAvailable = ref(false)
+export const resetCore = () => { core.value = Core.Unknown; nativeModeAvailable.value = false }
 
 export type Cap =
   | 'coreUpgrade'
@@ -49,4 +50,11 @@ export type Cap =
   | 'groupConfigPatch'
   | 'lifecycleControl'
 
-export const can = (cap: Cap) => !!activeBackend.value && core.value === Core.Singbox && supportsSingboxCapability(cap)
+export const can = (cap: Cap) => {
+  if (!activeBackend.value || core.value !== Core.Singbox) return false
+  if (activeBackend.value.type === 'native') {
+    if (cap === 'modeChange') return nativeModeAvailable.value
+    return ['traceLogLevel', 'silentLogLevel', 'latencyTest', 'nodeLatencyTest', 'connectionsClose'].includes(cap)
+  }
+  return supportsSingboxCapability(cap)
+}

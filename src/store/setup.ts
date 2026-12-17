@@ -9,10 +9,11 @@ type LegacyBackend = Omit<Partial<Backend>, 'type'> & { type?: string; singboxCh
 
 export const backendList = useStorage<Backend[]>('setup/api-list', [])
 const previous = backendList.value as LegacyBackend[]
-if (previous.some((item) => item.type !== 'clash' || 'singboxChannel' in item)) {
-  // Legacy native API or dae entries cannot be safely interpreted as Clash API.
-  backendList.value = previous.filter((item) => !item.type || item.type === 'clash')
-    .map((item) => ({ ...(omit(item, 'singboxChannel') as Backend), type: 'clash' }))
+const isCurrentNative = (item: LegacyBackend) => item.type === 'native' && item.nativeSchema === 1
+if (previous.some((item) => (!isCurrentNative(item) && item.type !== 'clash') || 'singboxChannel' in item)) {
+  // Old native/dae formats are not silently treated as the new v4 endpoint schema.
+  backendList.value = previous.filter((item) => !item.type || item.type === 'clash' || isCurrentNative(item))
+    .map((item) => ({ ...(omit(item, 'singboxChannel') as Backend), type: isCurrentNative(item) ? 'native' : 'clash' }))
 }
 export const activeUuid = useStorage<string>('setup/active-uuid', '')
 

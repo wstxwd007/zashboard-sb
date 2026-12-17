@@ -1,7 +1,8 @@
-export type BackendType = 'clash'
+export type BackendType = 'clash' | 'native'
 
 export type Backend = {
   type: BackendType
+  nativeSchema?: 1
   protocol: string
   host: string
   port: string

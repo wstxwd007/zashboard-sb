@@ -54,6 +54,11 @@ function createNativeProxies(client: Client, changed: () => void) {
       if (!selected?.selectable || !selected.items.some(item => item.tag === name)) throw new Error('Unsupported Native selection')
       await client.select(group, name, controller.signal)
     },
+    async requestTest(name: string) {
+      if (failed || controller.signal.aborted || !groups || !outbounds) throw new Error('Native proxy state unavailable')
+      if (!groups.some(group => group.tag === name) && !outbounds.some(item => item.tag === name)) throw new Error('Unknown Native outbound')
+      await client.urlTest(name, controller.signal)
+    },
     close() {
       clearTimeout(timeout)
       controller.abort()

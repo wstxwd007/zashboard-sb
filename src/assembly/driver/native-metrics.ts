@@ -1,6 +1,7 @@
 import { createNativeClient, type NativeStatus } from '@/api/native/client'
 import { ref, shallowRef } from 'vue'
 import type { Backend } from '@/types'
+import { getUrlFromBackend } from '@/helper/utils'
 import { createSharedStatus } from './shared-status'
 import type { MetricsDriver, Stream, TrafficSample, MemorySample } from './types'
 
@@ -66,8 +67,9 @@ export function stopNativeMetrics() {
 
 export async function prepareNativeMetrics(backend: Backend, clashVersion: string) {
   stopNativeMetrics()
-  const config = backend.nativeMetrics
-  if (!config) return
+  const nativeOnly = backend.type === 'native'
+  const config = nativeOnly ? { endpoint: getUrlFromBackend(backend), secret: backend.password, paired: true, connections: true, logs: true, proxies: true } : backend.nativeMetrics
+  if (!config) return true
   const token = generation
   nativeMetricsState.value = 'connecting'
   try {
@@ -75,7 +77,7 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
     const next = createNativeClient(config.endpoint, config.secret)
     client = next
     const version = await next.verify()
-    if (token !== generation) return
+    if (token !== generation) return false
     const normalize = (value: string) => value.trim().replace(/^sing-box\s+/i, '').replace(/^v/, '')
     if (normalize(version.version) !== normalize(clashVersion)) throw new Error('Native and Clash core versions differ')
     // Matching versions do not prove identity; the operator must explicitly attest pairing.
@@ -85,11 +87,13 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
     if (config.connections === true) connectionClient = next
     if (config.logs === true) logClient = next
     if (config.proxies === true) proxyClient = next
+    return true
   } catch {
-    if (token !== generation) return
+    if (token !== generation) return false
     client?.dispose()
     client = undefined
-    nativeMetricsState.value = 'fallback'
+    nativeMetricsState.value = nativeOnly ? 'failed' : 'fallback'
+    return !nativeOnly
   }
 }
 
@@ -100,3 +104,5 @@ export const nativeConnectionClient = () => connectionClient
 export const nativeLogClient = () => logClient
 
 export const nativeProxyClient = () => proxyClient
+
+export const nativeModeClient = () => client && source ? client : undefined

@@ -1,5 +1,6 @@
 import { can } from '@/assembly/backend'
 import { driver } from '@/assembly/driver'
+import { nativeProxies } from '@/assembly/driver/native-proxies'
 import { IPV6_TEST_URL, NOT_CONNECTED, PROXY_TYPE, SPEEDTEST_MODE } from '@/constant'
 import { isProxyGroup } from '@/helper'
 import { showNotification } from '@/helper/notification'
@@ -75,6 +76,18 @@ const runNodeTest = async (ticket: TestTicket, url: string, timeout: number) => 
   return result
 }
 
+const requestNativeTest = async (name: string) => {
+  const backend = activeBackend.value
+  try {
+    const native = nativeProxies()
+    if (!native) throw new Error('Native proxy session unavailable')
+    await native.requestTest(name)
+    if (activeBackend.value === backend) showNotification({ content: 'sbNativeTestRequested', type: 'alert-info' })
+  } catch (error) {
+    if (activeBackend.value === backend) notifyRequestError(error)
+  }
+}
+
 export const proxyLatencyTest = async (
   proxyName: string,
   url = speedtestUrlWithDefault.value,
@@ -82,6 +95,7 @@ export const proxyLatencyTest = async (
 ) => {
   if (!can('latencyTest')) return
   const backend = activeBackend.value
+  if (backend?.type === 'native') return requestNativeTest(proxyName)
   const ticket = dashboardLatencyResults.begin(getNowProxyNodeName(proxyName))
   const result = await runNodeTest(ticket, url, timeout)
   if (activeBackend.value !== backend || !dashboardLatencyResults.isCurrent(ticket)) return
@@ -157,6 +171,7 @@ export const proxyGroupLatencyTest = async (proxyGroupName: string) => {
   const backend = activeBackend.value
   const proxyNode = proxyMap.value[proxyGroupName]
   if (!proxyNode) return
+  if (backend?.type === 'native') return requestNativeTest(proxyGroupName)
   const all = (proxyNode.all ?? []).filter(isLatencyTestable)
   const url = getTestUrl(proxyGroupName)
 
@@ -228,7 +243,7 @@ export const proxyGroupLatencyTest = async (proxyGroupName: string) => {
 }
 
 export const allProxiesLatencyTest = async () => {
-  if (!can('latencyTest')) return
+  if (!can('latencyTest') || activeBackend.value?.type === 'native') return
 
   if ((independentLatencyTest.value && can('independentLatency')) || !can('nodeLatencyTest')) {
     const limit = pLimit(3)
