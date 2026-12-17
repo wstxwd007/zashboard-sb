@@ -26,3 +26,12 @@ Complete upstream notices belong in `licenses/`. Collect and review source evide
 ## npm packages
 
 The RC1 build collects installed npm package license and notice texts into THIRD_PARTY_LICENSES.txt and exports a separate package inventory. This includes build dependencies; review actual shipped resources and any missing license text before distribution.
+
+## Native API runtime dependencies
+
+The exact npm releases @bufbuild/protobuf 2.13.0, @connectrpc/connect 2.1.2 and @connectrpc/connect-web 2.1.2 lack standalone license files in the installed archives inspected by CI. Their upstream release manifests declare (Apache-2.0 AND BSD-3-Clause), Apache-2.0 and Apache-2.0 respectively. The complete upstream license texts are provided in `licenses/`:
+
+- Protobuf-ES 2.13.0: Copyright 2021-2026 Buf Technologies, Inc.; [Apache-2.0](https://github.com/bufbuild/protobuf-es/blob/v2.13.0/LICENSE). Its upstream-protobuf package pins protoc 34.1.0, so the [upstream Google Protobuf BSD notice](https://github.com/protocolbuffers/protobuf/blob/v34.1/LICENSE) is also supplied.
+- Connect-ES 2.1.2: Copyright 2021-2026 The Connect Authors; [Apache-2.0](https://github.com/connectrpc/connect-es/blob/v2.1.2/LICENSE) for both Connect runtime packages.
+
+The inventory records verified upstream Git blob identities and SHA-256 digests separately from files found in installed npm archives. These reviewed texts are scoped to the exact versions; unknown versions require new evidence. The Native RPC descriptor independently describes the public API v4 wire interface; no official GPL dashboard implementation is included. This is provenance evidence, not legal certification.

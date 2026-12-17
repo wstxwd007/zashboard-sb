@@ -90,6 +90,28 @@ class ReleaseTest(unittest.TestCase):
         entry['sha']='0'*40
         with self.assertRaises(ValueError): collector.decoded(entry)
 
+    def test_reviewed_native_runtime_license_provenance(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            dest = root/'public/licenses'
+            shutil.copytree(ROOT/'public/licenses', dest)
+            packages = {identity: {'license': license_value, 'files': {}}
+                        for identity, (license_value, _) in inv.REVIEWED_UPSTREAM.items()}
+            notices = {}
+            inv.add_reviewed_upstream(root, packages, notices)
+            self.assertEqual(len(notices), 4)
+            self.assertEqual(len(packages[('@bufbuild/protobuf', '2.13.0')]['files']), 2)
+            self.assertTrue(all(row['origin'] == 'reviewed_upstream_not_installed_archive'
+                                for pkg in packages.values() for row in pkg['files'].values()))
+            (dest/'Google-Protobuf-34.1-BSD.txt').write_text('tampered')
+            with self.assertRaisesRegex(ValueError, 'license blob mismatch'):
+                inv.add_reviewed_upstream(root, packages, {})
+        # No silent reuse for an unreviewed version.
+        packages = {('@bufbuild/protobuf', '2.13.1'): {'license': '(Apache-2.0 AND BSD-3-Clause)', 'files': {}}}
+        inv.add_reviewed_upstream(ROOT, packages, {})
+        self.assertEqual(packages[('@bufbuild/protobuf', '2.13.1')]['files'], {})
+
     def test_inventory_missing_direct_dependency_fails(self):
         with tempfile.TemporaryDirectory() as d:
             r=Path(d);(r/'node_modules/.pnpm').mkdir(parents=True);(r/'package.json').write_text('{"name":"fixture","version":"1.0.0","dependencies":{"missing":"1"}}')

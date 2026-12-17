@@ -9,3 +9,7 @@ The resource workflow compares three independently configured real sing-box 1.14
 
 ## Release gate
 Keep the existing manual approval workflow and immutable assets. Require same-head build/security evidence, isolated real browser regression, cross-platform core smoke, resource report, third-party license and protocol schema review, documented compatibility limitations, and real RouterOS acceptance (or explicitly mark that platform unverified). Do not switch latest or alter production before approval. The feature release is numbered v1.1.0. The owner has authorized publication before RouterOS physical acceptance; this platform must be explicitly marked unverified until the owner completes the online upgrade test. macOS cancellation is not a passing result. Existing publish workflow and security/ZIP/license gates remain intact.
+
+## v1.1.0 resource and platform evidence
+
+Real-core benchmark run 50101422081 passed all nine trials (three per mode). Under the identical 2 MiB echo workload the median received application bytes were Clash 28,298, Hybrid 11,458, Native 11,436. Core CPU was approximately 0.25% of one logical core in each mode (short sample and clock granularity); median load RSS was 58.23, 60.59 and 60.19 MiB respectively. These are protocol-client measurements, not browser CPU, exact network wire bytes, or RouterOS evidence. No resource advantage is guaranteed. The benchmark-only lint correction does not change runtime code.

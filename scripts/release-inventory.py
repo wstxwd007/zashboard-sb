@@ -7,6 +7,48 @@ from pathlib import Path
 from urllib.parse import quote
 
 
+# These exact installed versions omit standalone license files from their npm archives.
+# Upstream texts are reviewed separately; never represent them as installed-package files.
+# Git blob IDs pin the actual copyright/license bytes, not a generic SPDX template.
+REVIEWED_UPSTREAM = {
+    ('@bufbuild/protobuf', '2.13.0'): ('(Apache-2.0 AND BSD-3-Clause)', (
+        ('Protobuf-ES-2.13.0-APACHE.txt', '0852eae3adf81df4a705737ec733a408a3e9ddc0',
+         'https://github.com/bufbuild/protobuf-es/blob/v2.13.0/LICENSE'),
+        ('Google-Protobuf-34.1-BSD.txt', '19b305b00060a774a9180fb916c14b49edb2008f',
+         'https://github.com/protocolbuffers/protobuf/blob/v34.1/LICENSE'),
+    )),
+    ('@connectrpc/connect', '2.1.2'): ('Apache-2.0', (
+        ('Connect-ES-2.1.2-APACHE.txt', '8f07cb705b0580cc24d2ea8439a6a44705d058c0',
+         'https://github.com/connectrpc/connect-es/blob/v2.1.2/LICENSE'),
+    )),
+    ('@connectrpc/connect-web', '2.1.2'): ('Apache-2.0', (
+        ('Connect-ES-2.1.2-APACHE.txt', '8f07cb705b0580cc24d2ea8439a6a44705d058c0',
+         'https://github.com/connectrpc/connect-es/blob/v2.1.2/LICENSE'),
+    )),
+}
+
+
+def add_reviewed_upstream(root, packages, notices):
+    for identity, (expected_license, sources) in REVIEWED_UPSTREAM.items():
+        if identity not in packages:
+            continue
+        row = packages[identity]
+        if row['license'] != expected_license:
+            raise ValueError('Reviewed upstream license declaration changed: ' + identity[0])
+        for filename, expected_blob, source in sources:
+            data = (root/'public'/'licenses'/filename).read_bytes()
+            blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+            if blob != expected_blob or len(data) < 100:
+                raise ValueError('Reviewed upstream license blob mismatch: ' + filename)
+            digest = hashlib.sha256(data).hexdigest()
+            label = 'reviewed-upstream/' + filename
+            row['files'][f'{label}:{digest}'] = {
+                'name': label, 'sha256': digest, 'source': source,
+                'git_blob': expected_blob, 'origin': 'reviewed_upstream_not_installed_archive',
+            }
+            notices[(*identity, label, digest)] = data.decode('utf-8')
+
+
 def inventory(root: Path):
     store = root / 'node_modules' / '.pnpm'
     if not store.is_dir():
@@ -41,6 +83,7 @@ def inventory(root: Path):
     direct = set(project.get('dependencies', {})) | set(project.get('devDependencies', {}))
     if not packages or direct - {name for name, _ in packages}:
         raise ValueError('Incomplete inventory of direct dependencies')
+    add_reviewed_upstream(root, packages, notices)
     rows = []
     components = []
     for (name, version), row in sorted(packages.items()):
