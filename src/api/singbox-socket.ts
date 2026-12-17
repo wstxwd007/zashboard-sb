@@ -25,6 +25,8 @@ export const openSingboxSocket = <T>(url: string, onData: (sample: T) => void) =
     }
     current.onclose = (event) => {
       if (closed || current !== socket) return
+      current.onmessage = null
+      current.onclose = null
       socket = undefined
       // Policy violation or explicit authentication rejection is not transient.
       if (event.code !== 1008 && event.code !== 4001 && event.code !== 4401 && event.code !== 4403) reconnect()
@@ -32,6 +34,7 @@ export const openSingboxSocket = <T>(url: string, onData: (sample: T) => void) =
   }
   connect()
   return { close: () => {
+    if (closed) return
     closed = true
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined

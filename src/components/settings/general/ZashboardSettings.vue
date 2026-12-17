@@ -17,9 +17,9 @@
         >
           Zashboard-SB
           <span class="text-sm font-normal opacity-50">
-            {{ zashboardVersion }}
+            v{{ zashboardVersion }}
             <span
-              v-if="commitId"
+              v-if="showCommit"
               class="text-xs"
             >
               {{ commitId }}
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { zashboardVersion } from '@/assembly/version'
 import { panelUpdateAvailable, panelStatus } from '@/assembly/release-service'
 import ReleaseSettings from './ReleaseSettings.vue'
@@ -43,4 +44,5 @@ import GeneralSettings from './GeneralSettings.vue'
 import StyleSettings from './StyleSettings.vue'
 
 const commitId = __COMMIT_ID__
+const showCommit = computed(() => !!commitId && /-dev(?:[.+-]|$)/.test(zashboardVersion.value))
 </script>

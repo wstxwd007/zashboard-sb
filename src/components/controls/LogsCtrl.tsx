@@ -182,6 +182,7 @@ export default defineComponent({
                   <input
                     class="input input-sm w-20"
                     type="number"
+                    min="0"
                     max="9999"
                     v-model={logRetentionLimit.value}
                   />

@@ -8,7 +8,9 @@ import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { debounce } from 'lodash'
 import type { ComputedRef, Ref } from 'vue'
-import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+
+import { observeChartVisibility } from './chart-visibility'
 
 echarts.use([BarChart, LineChart, SankeyChart, GridComponent, TooltipComponent, CanvasRenderer])
 
@@ -85,11 +87,13 @@ export const useEChart = (
 ) => {
   const chart = shallowRef<EChart>()
   const { width, height } = useElementSize(chartRef)
+  const visible = ref(false)
+  let stopVisibility: (() => void) | undefined
   let removeInitListeners: (() => void) | undefined
   let touchTarget: HTMLElement | null = null
 
   const render = () => {
-    if (!chart.value || paused?.value) return
+    if (!chart.value || !visible.value || paused?.value) return
 
     if (isEmpty?.value) {
       chart.value.clear()
@@ -99,7 +103,9 @@ export const useEChart = (
     chart.value.setOption(options.value)
   }
 
-  const resize = debounce(() => chart.value?.resize(), 100)
+  const resize = debounce(() => {
+    if (visible.value) chart.value?.resize()
+  }, 100)
 
   const removeTouchListener = () => {
     touchTarget?.removeEventListener('touchend', hideTooltip)
@@ -118,17 +124,17 @@ export const useEChart = (
     touchTarget.addEventListener('touchend', hideTooltip)
   }
 
-  watch(options, render)
-  watch([width, height], resize)
+  // Gate the effect before reading options so offscreen charts do not even
+  // recompute the options. History sampling is independent of rendering.
+  watch(visible, (value) => {
+    resize.cancel()
+    if (value) chart.value?.resize()
+  }, { flush: 'post' })
+  watchEffect(render, { flush: 'post' })
+  watch([width, height], () => {
+    if (visible.value) resize()
+  })
   watch(isMiddleScreen, syncTouchListener)
-  if (paused) {
-    watch(paused, (value) => {
-      if (!value) render()
-    })
-  }
-  if (isEmpty) {
-    watch(isEmpty, render)
-  }
 
   onMounted(() => {
     if (!chartRef.value) return
@@ -136,10 +142,13 @@ export const useEChart = (
     chart.value = echarts.init(chartRef.value)
     removeInitListeners = onInit?.(chart.value) || undefined
     syncTouchListener()
-    render()
+    stopVisibility = observeChartVisibility(chartRef.value, (value) => {
+      visible.value = value
+    })
   })
 
   onUnmounted(() => {
+    stopVisibility?.()
     resize.cancel()
     removeTouchListener()
     removeInitListeners?.()
@@ -152,7 +161,7 @@ export const useEChart = (
     render,
     resize: () => {
       resize.cancel()
-      chart.value?.resize()
+      if (visible.value) chart.value?.resize()
     },
   }
 }

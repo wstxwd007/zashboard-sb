@@ -9,6 +9,7 @@ import dayjs from 'dayjs'
 import * as ipaddr from 'ipaddr.js'
 import { ref, shallowRef, watch } from 'vue'
 import { driver, type ConnectionAccessor, type ConnectionsFilter } from './driver'
+import { mergeClosedConnections } from './performance-buffers'
 
 export type ConnectionDisplayOptions = {
   mode: 'card' | 'table'
@@ -73,12 +74,11 @@ export const initConnections = () => {
 
     activeConnections.value = active
 
-    const known = new Set(closedConnections.value.map((connection) => connection.id))
-    const reported = (payload.closed ?? []).filter(
-      (connection) => !known.has(connection.id) && !currentMap.has(connection.id),
-    ) as Connection[]
-    const batch = closed.concat(
-      reported.filter((connection) => !closed.some((item) => item.id === connection.id)),
+    const batch = mergeClosedConnections(
+      closed,
+      payload.closed as Connection[] | undefined,
+      closedConnections.value,
+      currentMap,
     )
 
     if (batch.length > 0) {
@@ -87,22 +87,23 @@ export const initConnections = () => {
     }
   })
 
-  if (autoDisconnectIdleUDP.value) {
-    watchOnce(activeConnections, () => {
-      activeConnections.value
-        .filter((conn) => accessor.network(conn) !== 'tcp')
-        .forEach((conn) => {
-          const now = dayjs()
-          const start = dayjs(accessor.start(conn))
+  const stopIdleWatch = autoDisconnectIdleUDP.value
+    ? watchOnce(activeConnections, () => {
+        activeConnections.value
+          .filter((conn) => accessor.network(conn) !== 'tcp')
+          .forEach((conn) => {
+            const now = dayjs()
+            const start = dayjs(accessor.start(conn))
 
-          if (now.diff(start, 'minute') > autoDisconnectIdleUDPTime.value) {
-            disconnectById(conn.id).catch(() => {})
-          }
-        })
-    })
-  }
+            if (now.diff(start, 'minute') > autoDisconnectIdleUDPTime.value) {
+              disconnectById(conn.id).catch(() => {})
+            }
+          })
+      })
+    : undefined
 
   cancel = () => {
+    stopIdleWatch?.()
     unwatch()
     source.close()
   }
