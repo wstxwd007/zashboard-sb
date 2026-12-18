@@ -127,6 +127,31 @@ try {
   const client = createNativeClient(base, secret)
   try {
     const version = await client.verify()
+    if (nativeOnly && process.env.ZSB_NATIVE_BROWSER === '1') {
+      const controller = new AbortController()
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+      let baseline
+      let observed = false
+      try {
+        for await (const { group } of client.groups(signal)) {
+          const item = group.find(g => g.tag === 'test-selector')?.items.find(i => i.tag === 'direct')
+          if (!item) continue
+          if (baseline === undefined) {
+            baseline = item.urlTestTime
+            await client.urlTest('test-selector', signal)
+            console.log('Native URLTest accepted, waiting for fresh group data')
+          } else if (item.urlTestTime > baseline) {
+            console.log('Native URLTest result (ms):', item.urlTestDelay)
+            assert.ok(item.urlTestDelay > 0 && item.urlTestDelay < 65535)
+            observed = true
+            break
+          }
+        }
+        assert.ok(observed, 'Missing asynchronous Native URLTest result')
+      } finally {
+        controller.abort()
+      }
+    }
     assert.equal(version.apiVersion, 4)
     assert.equal(version.version, expectedVersion)
     const statusController = new AbortController()
