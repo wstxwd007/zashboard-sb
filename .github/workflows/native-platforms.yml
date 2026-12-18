@@ -26,7 +26,7 @@ jobs:
             arch: X64
             asset: sing-box-1.14.9-windows-amd64.zip
             sha256: 51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1
-          - os: macos-14
+          - os: macos-26
             arch: ARM64
             asset: sing-box-1.14.9-darwin-arm64.tar.gz
             sha256: eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5
@@ -52,7 +52,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$ACTUAL_ARCH" = "$EXPECT_ARCH"
-          python - <<'PY'
+          interpreter=python3
+          if [[ "$RUNNER_OS" == "Windows" ]]; then interpreter=python; fi
+          "$interpreter" - <<'PY'
           import hashlib, os, pathlib, subprocess, tarfile, zipfile
           root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'zsb-native-platform'
           root.mkdir(exist_ok=True)
