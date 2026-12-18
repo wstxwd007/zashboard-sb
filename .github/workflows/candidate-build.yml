@@ -62,6 +62,9 @@ jobs:
           if code not in (0, 1) or (code == 1 and not advisories) or (code == 0 and advisories):
               raise SystemExit(f'Audit did not complete consistently: {code}')
           print(counts)
+          for advisory in advisories.values():
+              print(json.dumps({key: advisory.get(key) for key in
+                  ('module_name', 'severity', 'github_advisory_id', 'patched_versions', 'findings')}))
           if counts['high'] or counts['critical']:
               raise SystemExit('High/critical dependency advisories remain; do not deploy')
           PY
