@@ -68,7 +68,8 @@ const service: GenService<{
   subscribeGroups: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: groupsSchema }
   subscribeOutbounds: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: outboundsSchema }
   selectOutbound: { methodKind: 'unary'; input: selectRequest; output: typeof EmptySchema }
-  urlTest: { methodKind: 'unary'; input: urlTestRequest; output: typeof EmptySchema }
+  // Protobuf lowercases only the initial U of URLTest in the generated client.
+  uRLTest: { methodKind: 'unary'; input: urlTestRequest; output: typeof EmptySchema }
   getClashModeStatus: { methodKind: 'unary'; input: typeof EmptySchema; output: modeStatusSchema }
   subscribeClashMode: { methodKind: 'server_streaming'; input: typeof EmptySchema; output: modeSchema }
   setClashMode: { methodKind: 'unary'; input: modeSchema; output: typeof EmptySchema }
@@ -140,7 +141,7 @@ export function createNativeClient(endpoint: string, secret: string) {
     modes: (signal: AbortSignal) => rpc.subscribeClashMode({}, stream(signal)),
     select: (groupTag: string, outboundTag: string, signal?: AbortSignal) =>
       rpc.selectOutbound({ groupTag, outboundTag }, unary(signal)),
-    urlTest: (outboundTag: string, signal?: AbortSignal) => rpc.urlTest({ outboundTag }, unary(signal)),
+    urlTest: (outboundTag: string, signal?: AbortSignal) => rpc.uRLTest({ outboundTag }, unary(signal)),
     setMode: (mode: string, signal?: AbortSignal) => rpc.setClashMode({ mode }, unary(signal)),
     closeConnection: (id: string, signal?: AbortSignal) => rpc.closeConnection({ id }, unary(signal)),
     closeAllConnections: (signal?: AbortSignal) => rpc.closeAllConnections({}, unary(signal)),
