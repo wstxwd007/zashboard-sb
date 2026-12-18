@@ -58,26 +58,39 @@
       </div>
     </div>
     <div
-      v-if="details"
+      v-if="geo?.status === 'resolved'"
       class="text-base-content/70 flex flex-wrap gap-x-3 gap-y-1 text-xs"
     >
+      <span>{{ $t('sbDnsGeoFor') }} {{ geo.ip }}</span>
       <div
-        v-if="details?.country"
+        v-if="geo.info.country"
         class="mr-3 flex items-center gap-1"
       >
         <MapPinIcon class="h-4 w-4 shrink-0" />
-        <template v-if="details?.city && details?.city !== details?.country">
-          {{ details?.city }},
+        <template v-if="geo.info.city && geo.info.city !== geo.info.country">
+          {{ geo.info.city }},
         </template>
-        <template v-else-if="details?.region && details?.region !== details?.country">
-          {{ details?.region }},
+        <template v-else-if="geo.info.region && geo.info.region !== geo.info.country">
+          {{ geo.info.region }},
         </template>
-        {{ details?.country }}
+        {{ geo.info.country }}
       </div>
       <div class="flex items-center gap-1">
         <ServerIcon class="h-4 w-4 shrink-0" />
-        {{ details?.organization }}
+        {{ geo.info.organization }}
       </div>
+    </div>
+    <div
+      v-else-if="geo?.status === 'non-public'"
+      class="text-base-content/60 text-xs"
+    >
+      {{ $t('sbDnsGeoNonPublic') }}
+    </div>
+    <div
+      v-else-if="geo?.status === 'unavailable'"
+      class="text-base-content/60 text-xs"
+    >
+      {{ $t('sbDnsGeoUnavailable') }} ({{ geo.ip }})
     </div>
   </div>
 </template>
@@ -85,11 +98,14 @@
 <script lang="ts" setup>
 import { queryDNS } from '@/assembly/config'
 import { getIPInfo, type IPInfo } from '@/api/geoip'
+import { lookupDnsGeo, type DnsGeoResult } from '@/helper/dns-query-geoip'
+import { IPInfoAPI } from '@/store/settings'
+import { activeBackend } from '@/store/setup'
 import { notifyRequestError } from '@/helper/request-error'
 import { useStorage } from '@/composables/use-storage'
 import type { DNSQuery } from '@/types'
 import { MagnifyingGlassIcon, MapPinIcon, ServerIcon } from '@heroicons/vue/24/outline'
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import TextInput from '../../common/TextInput.vue'
 
 const DNS_TYPE_LABELS: Record<number, string> = {
@@ -103,8 +119,19 @@ const form = reactive({
   name: 'www.google.com',
   type: 'A',
 })
-const details = ref<IPInfo | null>(null)
+const geo = ref<DnsGeoResult<IPInfo> | null>(null)
+let generation = 0
+let geoController: AbortController | undefined
+const invalidate = () => {
+  generation++
+  geoController?.abort()
+  geoController = undefined
+  geo.value = null
+  resultList.value = []
+}
 const resultList = ref<DNSQuery['Answer']>([])
+watch(activeBackend, invalidate, { flush: 'sync' })
+onBeforeUnmount(invalidate)
 const dnsQueryNameHistory = useStorage<string[]>('cache/dns-query-name-history', [])
 const getDnsTypeLabel = (type: number) => DNS_TYPE_LABELS[type] ?? `TYPE ${type}`
 const updateDnsQueryNameHistory = (history: string[]) => {
@@ -125,18 +152,36 @@ const saveQueryName = (name: string) => {
 }
 
 const query = async () => {
-  saveQueryName(form.name)
+  invalidate()
+  const ticket = generation
+  const backend = activeBackend.value
+  const params = { name: form.name.trim(), type: form.type.trim().toUpperCase() }
+  const api = IPInfoAPI.value
+  const isCurrent = () => ticket === generation && activeBackend.value === backend
+  saveQueryName(params.name)
 
+  let data: DNSQuery
   try {
-    const data = await queryDNS(form)
-
-    resultList.value = data.Answer
-
-    const ipAnswer = resultList.value?.find(({ type }) => type === 1 || type === 28)
-
-    details.value = ipAnswer ? await getIPInfo(ipAnswer.data) : null
+    data = await queryDNS(params)
   } catch (e) {
-    notifyRequestError(e)
+    if (isCurrent()) notifyRequestError(e)
+    return
+  }
+  if (!isCurrent()) return
+  resultList.value = data.Answer ?? []
+
+  // The addresses and TTLs are already displayed. GeoIP enrichment is optional.
+  const controller = new AbortController()
+  geoController = controller
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    const result = await lookupDnsGeo(resultList.value, ip =>
+      getIPInfo(ip, api, controller.signal),
+    )
+    if (isCurrent()) geo.value = result
+  } finally {
+    clearTimeout(timer)
+    if (geoController === controller) geoController = undefined
   }
 }
 </script>

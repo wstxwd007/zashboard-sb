@@ -22,8 +22,8 @@ const ensureResponseOK = (response: Response, service: string) => {
   }
 }
 
-export const getIPFromIpipnetAPI = async () => {
-  const response = await fetch('https://myip.ipip.net/json', { cache: 'no-store' })
+export const getIPFromIpipnetAPI = async (signal?: AbortSignal) => {
+  const response = await fetch('https://myip.ipip.net/json', { cache: 'no-store', signal })
   ensureResponseOK(response, IP_INFO_API.IPIP)
 
   return (await response.json()) as {
@@ -35,9 +35,10 @@ export const getIPFromIpipnetAPI = async () => {
   }
 }
 
-export const getIPFromIpsbAPI = async (ip = '') => {
+export const getIPFromIpsbAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://api.ip.sb/geoip' + (ip ? `/${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
   ensureResponseOK(response, IP_INFO_API.IPSB)
 
@@ -54,9 +55,10 @@ export const getIPFromIpsbAPI = async (ip = '') => {
   }
 }
 
-const getIPFromIPWhoisAPI = async (ip = '') => {
+const getIPFromIPWhoisAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://ipwho.is' + (ip ? `/${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
   ensureResponseOK(response, IP_INFO_API.IPWHOIS)
 
@@ -81,9 +83,10 @@ const getIPFromIPWhoisAPI = async (ip = '') => {
       }
 }
 
-const getIPFromIPapiisAPI = async (ip = '') => {
+const getIPFromIPapiisAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://api.ipapi.is' + (ip ? `/?q=${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
   ensureResponseOK(response, IP_INFO_API.IPAPI)
 
@@ -102,14 +105,14 @@ const getIPFromIPapiisAPI = async (ip = '') => {
       }
 }
 
-export const getIPInfo = async (ip = '', api: IP_INFO_API = IPInfoAPI.value): Promise<IPInfo> => {
+export const getIPInfo = async (ip = '', api: IP_INFO_API = IPInfoAPI.value, signal?: AbortSignal): Promise<IPInfo> => {
   switch (api) {
     case IP_INFO_API.IPIP:
       if (ip) {
         throw new Error('IPIP.net only supports public IP detection')
       }
 
-      const ipip = await getIPFromIpipnetAPI()
+      const ipip = await getIPFromIpipnetAPI(signal)
 
       if (ipip.ret !== 'ok' || !ipaddr.isValid(ipip.data?.ip)) {
         throw new Error('IPIP.net lookup failed')
@@ -128,7 +131,7 @@ export const getIPInfo = async (ip = '', api: IP_INFO_API = IPInfoAPI.value): Pr
         longitude: null,
       }
     case IP_INFO_API.IPAPI:
-      const ipapi = await getIPFromIPapiisAPI(ip)
+      const ipapi = await getIPFromIPapiisAPI(ip, signal)
 
       if ('error' in ipapi) {
         throw new Error(`ipapi.is lookup failed: ${ipapi.error}`)
@@ -145,7 +148,7 @@ export const getIPInfo = async (ip = '', api: IP_INFO_API = IPInfoAPI.value): Pr
         longitude: coordinate(ipapi.lon),
       }
     case IP_INFO_API.IPWHOIS:
-      const ipwhois = await getIPFromIPWhoisAPI(ip)
+      const ipwhois = await getIPFromIPWhoisAPI(ip, signal)
 
       if (!ipwhois.success) {
         throw new Error(`IPWhois lookup failed: ${ipwhois.message}`)
@@ -163,7 +166,7 @@ export const getIPInfo = async (ip = '', api: IP_INFO_API = IPInfoAPI.value): Pr
       }
     case IP_INFO_API.IPSB:
     default:
-      const ipsb = await getIPFromIpsbAPI(ip)
+      const ipsb = await getIPFromIpsbAPI(ip, signal)
 
       return {
         ip: ipsb.ip,
