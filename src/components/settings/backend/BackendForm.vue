@@ -84,9 +84,12 @@
         <label class="text-sm">{{ $t('sbNativeSecret') }}</label>
         <input type="password" class="input input-sm w-full" autocomplete="off" v-model="model.nativeMetrics.secret" />
         <label class="flex items-start gap-2 text-xs">
-          <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.paired" />
+          <input type="checkbox" required class="checkbox checkbox-sm" v-model="model.nativeMetrics.paired" />
           {{ $t('sbNativePairConfirm') }}
         </label>
+        <p v-if="!pairingReady(model)" role="status" class="text-warning text-xs">
+          {{ $t('sbNativePairRequired') }}
+        </p>
         <label class="flex items-start gap-2 text-xs">
           <input type="checkbox" class="checkbox checkbox-sm" v-model="model.nativeMetrics.connections" />
           {{ $t('sbNativeConnectionsPreview') }}
@@ -106,6 +109,7 @@
 
 <script setup lang="ts">
 import SelectInput from '@/components/common/SelectInput.vue'
+import { pairingReady } from '@/helper/backend-pairing'
 import TextInput from '@/components/common/TextInput.vue'
 import type { Backend } from '@/types'
 import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'

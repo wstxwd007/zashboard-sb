@@ -32,6 +32,7 @@ const ru: LANG_MESSAGE = {
   sbNativeMetricsHelp: "Трафик и память используют Native API. События соединений и журналы можно включить отдельно. Остальные функции работают через Clash. Ключ сохраняется в настройках.",
   sbNativeEndpoint: "Адрес Native API",
   sbNativeSecret: "Ключ Native API",
+  sbNativePairRequired: "Укажите адрес Native API и подтвердите, что оба адреса относятся к одному экземпляру sing-box.",
   sbNativePairConfirm: "Подтверждаю, что оба адреса принадлежат одному экземпляру sing-box.",
   sbNativeConnecting: "Подключение нативной статистики…",
   sbNativeConnected: "Нативная статистика подключена",

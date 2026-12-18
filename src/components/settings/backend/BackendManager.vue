@@ -152,6 +152,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Draggable from 'vuedraggable'
 import BackendForm from './BackendForm.vue'
+import { pairingReady } from '@/helper/backend-pairing'
 
 const { t } = useI18n()
 
@@ -199,7 +200,9 @@ const editForm = ref<Omit<Backend, 'uuid'> | null>(null)
 const isSaving = ref(false)
 
 const reachability = useBackendReachability(editForm)
-const canSave = computed(() => reachability.status.value === 'online' && !isSaving.value)
+const canSave = computed(() =>
+  pairingReady(editForm.value) && reachability.status.value === 'online' && !isSaving.value,
+)
 
 watch(
   () => (view.value?.mode === 'edit' ? `edit:${view.value.uuid}` : (view.value?.mode ?? '')),
@@ -282,7 +285,7 @@ const handleSave = async () => {
   const current = view.value
   const form = editForm.value
 
-  if (!form || !current || current.mode === 'list') return
+  if (!form || !current || current.mode === 'list' || !canSave.value) return
 
   isSaving.value = true
 
@@ -306,6 +309,7 @@ const handleSave = async () => {
       return
     }
 
+    if (editForm.value !== form || !pairingReady(form)) return
     if (current.mode === 'create') {
       addBackend(composed)
       closeBackendManager()

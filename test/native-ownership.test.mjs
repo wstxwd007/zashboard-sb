@@ -2,6 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { planOwnership, dispatchOwned, capabilities } from '../src/assembly/driver/capability-routing.ts'
 import { createSharedStatus } from '../src/assembly/driver/shared-status.ts'
+import { pairingReady } from '../src/helper/backend-pairing.ts'
+
+test('Hybrid requires a nonblank endpoint and explicit same-instance confirmation', () => {
+  const endpoint = 'http://127.0.0.1:9091'
+  assert.equal(pairingReady(null), false)
+  for (const type of ['clash', 'native']) assert.equal(pairingReady({ type }), true)
+  for (const paired of [undefined, false, 'true', 1]) {
+    assert.equal(pairingReady({ nativeMetrics: { endpoint, paired } }), false)
+  }
+  const nativeMetrics = { endpoint, paired: true }
+  assert.equal(pairingReady({ nativeMetrics }), true)
+  nativeMetrics.endpoint = '   '
+  assert.equal(pairingReady({ nativeMetrics }), false)
+  nativeMetrics.endpoint = endpoint
+  nativeMetrics.paired = false
+  assert.equal(pairingReady({ nativeMetrics }), false)
+})
 
 const all = new Set(capabilities)
 const evidence = { native: all, clash: all }

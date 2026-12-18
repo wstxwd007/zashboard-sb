@@ -60,6 +60,7 @@ import { probeBackend } from '@/assembly/probe'
 import DashboardSettings from '@/components/common/DashboardSettings.vue'
 import ReachabilityIndicator from '@/components/common/ReachabilityIndicator.vue'
 import BackendForm from '@/components/settings/backend/BackendForm.vue'
+import { pairingReady } from '@/helper/backend-pairing'
 import LanguageSelect from '@/components/settings/general/LanguageSelect.vue'
 import { ROUTE_NAME } from '@/constant'
 import { useBackendReachability } from '@/composables/use-backend-reachability'
@@ -90,7 +91,9 @@ const form = ref<SetupForm>({ ...(originBackend ?? defaultForm) })
 const reachability = useBackendReachability(form)
 
 const isSubmitting = ref(false)
-const canSubmit = computed(() => reachability.status.value === 'online' && !isSubmitting.value)
+const canSubmit = computed(() =>
+  pairingReady(form.value) && reachability.status.value === 'online' && !isSubmitting.value,
+)
 
 let detectController: AbortController | null = null
 
@@ -104,7 +107,7 @@ const handleSubmit = async (setupForm: SetupForm) => {
   const { protocol, host, port } = setupForm
 
   if (!protocol || !host || !port) return
-  if (isSubmitting.value) return
+  if (isSubmitting.value || !pairingReady(setupForm)) return
 
   detectController?.abort()
 
@@ -133,7 +136,7 @@ const handleSubmit = async (setupForm: SetupForm) => {
       return
     }
 
-    await login(setupForm)
+    if (pairingReady(setupForm)) await login(setupForm)
   } finally {
     isSubmitting.value = false
   }

@@ -30,6 +30,7 @@ const en = {
   sbNativeMetricsHelp: "Traffic and memory use Native; optionally enable native connection events and logs. Other functions remain on Clash. The secret is stored with the backend configuration.",
   sbNativeEndpoint: "Native API base URL",
   sbNativeSecret: "Native API secret",
+  sbNativePairRequired: "Enter the Native API URL and confirm that both endpoints belong to the same instance before saving.",
   sbNativePairConfirm: "I confirm both endpoints belong to the same sing-box instance.",
   sbNativeConnecting: "Connecting to Native statistics…",
   sbNativeConnected: "Native statistics connected",

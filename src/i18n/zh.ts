@@ -32,6 +32,7 @@ const zh: LANG_MESSAGE = {
   sbNativeMetricsHelp: "流量和内存使用原生 API，可选启用原生连接事件和日志，其余功能仍走 Clash。密钥随后端配置保存在浏览器。",
   sbNativeEndpoint: "原生 API 基础地址",
   sbNativeSecret: "原生 API 密钥",
+  sbNativePairRequired: "请填写原生 API 地址并确认两个接口属于同一实例，再保存。",
   sbNativePairConfirm: "我确认两个接口属于同一个 sing-box 实例。",
   sbNativeConnecting: "正在连接原生统计…",
   sbNativeConnected: "原生统计已连接",
