@@ -1,4 +1,4 @@
-import * as ipaddr from 'ipaddr.js'
+import ipaddr from 'ipaddr.js'
 
 type Answer = { type: number; data: string }
 
@@ -10,7 +10,7 @@ export type DnsGeoResult<T> =
 // Only globally scoped address records are candidates for external enrichment.
 // Do not disclose private, fake, reserved, malformed or non-address answers.
 export function publicDnsAddress(answer: Answer): string | undefined {
-  if (answer.type !== 1 && answer.type !== 28) return
+  if ((answer.type !== 1 && answer.type !== 28) || typeof answer.data !== 'string') return
   const raw = answer.data.trim()
   if (raw.includes('%') || !ipaddr.isValid(raw)) return
   const address = ipaddr.parse(raw)
