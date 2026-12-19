@@ -96,8 +96,8 @@ import { isSettingVisible } from '@/helper/settings'
 import { BACKEND_ITEM_KEYS } from '@/config/settings-items'
 import { computed } from 'vue'
 
-const nativeMetricsLabels = { idle: 'sbNativeMetricsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnected', fallback: 'sbNativeFallback', failed: 'sbNativeFailed' } as const
-const nativeConnectionLabels = { idle: 'sbNativeConnectionsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnectionsConnected', failed: 'sbNativeConnectionsFailed' } as const
+const nativeMetricsLabels = { idle: 'sbNativeMetricsPreview', connecting: 'sbNativeConnecting', retrying: 'sbNativeRetrying', connected: 'sbNativeConnected', fallback: 'sbNativeFallback', failed: 'sbNativeFailed' } as const
+const nativeConnectionLabels = { idle: 'sbNativeConnectionsPreview', connecting: 'sbNativeConnecting', retrying: 'sbNativeRetrying', connected: 'sbNativeConnectionsConnected', failed: 'sbNativeConnectionsFailed' } as const
 const k = BACKEND_ITEM_KEYS
 const isVisibleBackendSwitch = useIsSettingVisible(k.backend)
 const isVisibleDnsQuery = useIsSettingVisible(k.DNSQuery)

@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { can } from './backend'
 import { activeConnections, downloadTotal, uploadTotal } from './connections'
 import { driver } from './driver'
@@ -28,6 +28,9 @@ const makeInitValue = (): HistoryPoint[] => {
   })
 }
 
+const usesNativeMemory = ref(false)
+export const memoryLabel = computed(() => usesNativeMemory.value ? 'sbMemoryNative' : 'sbMemoryClash')
+export const memoryTip = computed(() => usesNativeMemory.value ? 'sbMemoryNativeTip' : 'sbMemoryClashTip')
 export const memory = ref<number>(0)
 export const memoryHistory = ref(makeInitValue())
 export const connectionsHistory = ref(makeInitValue())
@@ -66,6 +69,7 @@ const seedHistory = async () => {
 export const initSatistic = () => {
   stopSatistic()
 
+  usesNativeMemory.value = !!nativeMetrics()
   seedHistory()
 
   const { data: memoryWsData, close: memoryWsClose } = memoryStream()

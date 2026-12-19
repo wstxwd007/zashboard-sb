@@ -1,3 +1,4 @@
+import { runNativeStream } from './driver/native-stream'
 import { activeBackend } from '@/store/setup'
 import { getConnectionGeoIPInfoSync } from '@/api/connection-geoip'
 import { CONNECTIONS_TABLE_ACCESSOR_KEY, PROXY_CHAIN_DIRECTION } from '@/constant'
@@ -30,7 +31,7 @@ export const isPaused = ref(false)
 
 export const connectionAccessor = (): ConnectionAccessor => driver().connections.accessor
 
-export const nativeConnectionsState = ref<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
+export const nativeConnectionsState = ref<'idle' | 'connecting' | 'retrying' | 'connected' | 'failed'>('idle')
 
 export const disconnectById = async (id: string) => {
   const client = nativeConnectionClient()
@@ -64,7 +65,7 @@ export const initConnections = () => {
   if (!native && activeBackend.value?.type === 'native') { nativeConnectionsState.value = 'failed'; return }
   if (native) {
     const state = createNativeConnectionState<NativeWireConnection>(500)
-    const stream = state.begin()
+    let stream = state.begin()
     const controller = new AbortController()
     nativeConnectionsState.value = 'connecting'
     const publish = (reset: boolean) => {
@@ -91,22 +92,22 @@ export const initConnections = () => {
       resume()
       stream.stop()
     }
-    void (async () => {
-      try {
-        for await (const batch of native.connections(controller.signal)) {
-          if (controller.signal.aborted) return
-          stream.apply(batch)
-          nativeConnectionsState.value = 'connected'
-          publish(batch.reset)
-        }
-        if (!controller.signal.aborted) throw new Error('Native connection stream ended')
-      } catch {
-        if (controller.signal.aborted) return
+    void runNativeStream('connections', {
+      signal: controller.signal,
+      open: signal => native.connections(signal),
+      receive(batch) {
+        stream.apply(batch)
+        nativeConnectionsState.value = 'connected'
+        publish(batch.reset)
+      },
+      interrupted(retry) {
+        stream.stop()
         activeConnections.value = []
         closedBatch.value = []
-        nativeConnectionsState.value = 'failed'
-      }
-    })()
+        if (retry) stream = state.begin()
+        nativeConnectionsState.value = retry ? 'retrying' : 'failed'
+      },
+    })
     // The legacy age-based UDP disconnect is not a real idle detector.
     // Do not automatically execute it against the new connection channel.
     return

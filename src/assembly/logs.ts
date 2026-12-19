@@ -1,3 +1,4 @@
+import { runNativeStream } from './driver/native-stream'
 import { useStorage } from '@/composables/use-storage'
 import { LOG_LEVEL } from '@/constant'
 import { logRetentionLimit, sourceIPLabelList } from '@/store/settings'
@@ -13,7 +14,7 @@ import { nativeLogView } from './driver/native-log-view'
 
 export const logs = shallowRef<LogWithSeq[]>([])
 export const isPaused = ref(false)
-export const nativeLogsState = ref<'idle' | 'connecting' | 'connected' | 'failed' | 'silent'>('idle')
+export const nativeLogsState = ref<'idle' | 'connecting' | 'retrying' | 'connected' | 'failed' | 'silent'>('idle')
 export const logLevel = useStorage<string>('config/log-level', LOG_LEVEL.Info)
 
 export const supportedLogLevels = computed(() => {
@@ -53,8 +54,18 @@ const createSourceIPMatchers = () => {
 
 let cancel: (() => void) | undefined
 
+let logPageVisible = false
+export const setLogPageVisible = (visible: boolean) => {
+  if (visible === logPageVisible) return
+  logPageVisible = visible
+  if (!nativeLogClient()) return
+  if (visible) initLogs()
+  else stopLogs()
+}
+
 export const initLogs = () => {
   stopLogs()
+  if (nativeLogClient() && !logPageVisible) return
 
   let seq = 1
   let pending: LogWithSeq[] = []
@@ -108,25 +119,24 @@ export const initLogs = () => {
     nativeLogsState.value = threshold === LOG_LEVEL.Silent ? 'silent' : 'connecting'
     cancel = () => { controller.abort(); stopWatch(); flush.cancel() }
     if (threshold === LOG_LEVEL.Silent) return
-    void (async () => {
-      try {
-        let initialized = false
-        for await (const batch of native.logs(controller.signal)) {
-          if (controller.signal.aborted) return
-          if (!initialized && !batch.reset) throw new Error('Native log initial reset missing')
-          if (batch.reset) { flush.cancel(); pending = []; logs.value = []; seq = 1 }
-          initialized = true
-          nativeLogsState.value = 'connected'
-          consume(batch.messages.flatMap(message => {
-            const view = nativeLogView(message, threshold)
-            return view ? [view] : []
-          }))
-        }
-        if (!controller.signal.aborted) throw new Error('Native log stream ended')
-      } catch {
-        if (!controller.signal.aborted) nativeLogsState.value = 'failed'
-      }
-    })()
+    void runNativeStream('logs', {
+      signal: controller.signal,
+      open: signal => native.logs(signal),
+      receive(batch, first) {
+        if (first && !batch.reset) throw new Error('Native log initial reset missing')
+        if (batch.reset) { flush.cancel(); pending = []; logs.value = []; seq = 1 }
+        nativeLogsState.value = 'connected'
+        consume(batch.messages.flatMap(message => {
+          const view = nativeLogView(message, threshold)
+          return view ? [view] : []
+        }))
+      },
+      interrupted(retry) {
+        flush.cancel()
+        pending = []
+        nativeLogsState.value = retry ? 'retrying' : 'failed'
+      },
+    })
     return
   }
   const subscription = driver().logs.subscribe(logLevel.value, consume)

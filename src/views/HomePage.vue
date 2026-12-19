@@ -97,7 +97,8 @@ import { backendProbe } from '@/assembly/version'
 import { isSidebarCollapsed } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
+import { setLogPageVisible } from '@/assembly/logs'
 import { RouterView, useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -136,6 +137,12 @@ watch(
 )
 
 const documentVisible = useDocumentVisibility()
+watch(
+  () => router.currentRoute.value.name === ROUTE_NAME.logs && documentVisible.value === 'visible',
+  setLogPageVisible,
+  { immediate: true },
+)
+onUnmounted(() => setLogPageVisible(false))
 let foregroundProbe: { backend: NonNullable<typeof activeBackend.value> } | undefined
 
 // Session startup already probes /version. Only probe on a real foreground transition.

@@ -3,6 +3,7 @@
     <div
       v-for="item in sidebarStatGrid"
       :key="item.key"
+      :title="item.key === 'memory' ? $t(memoryTip) : undefined"
       class="flex min-w-0 flex-col gap-2"
     >
       <span
@@ -18,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { memoryTip } from '@/assembly/overview'
 import { sidebarStatGrid } from '@/helper/sidebar-stats'
 import { checkTruncation } from '@/helper/tooltip'
 </script>

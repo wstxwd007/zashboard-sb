@@ -1,5 +1,5 @@
 import { activeConnections, downloadTotal, uploadTotal } from '@/assembly/connections'
-import { downloadSpeed, memory, uploadSpeed } from '@/assembly/overview'
+import { downloadSpeed, memory, memoryLabel, memoryTip, uploadSpeed } from '@/assembly/overview'
 import { prettyBytesHelper, prettySpeedHelper } from '@/helper/utils'
 import {
   ArrowDownIcon,
@@ -71,7 +71,7 @@ export const sidebarStatItems = computed<SidebarStatItem[]>(() => {
     {
       key: 'memory',
       icon: CpuChipIcon,
-      label: 'memoryUsage',
+      label: memoryLabel.value,
       value: mem.value,
       unit: mem.unit,
     },
@@ -93,7 +93,7 @@ export const sidebarStatGrid = computed<SidebarStatGridItem[]>(() => {
     },
     {
       key: 'memory',
-      label: 'memoryUsage',
+      label: memoryLabel.value,
       value: mem.value,
       unit: mem.unit,
     },
@@ -125,4 +125,4 @@ export const sidebarStatGrid = computed<SidebarStatGridItem[]>(() => {
 })
 
 export const statTipOf = (item: SidebarStatItem, t: (key: string) => string) =>
-  item.totalLabel ? `${t(item.label)} · ${t(item.totalLabel)} ${item.total}` : t(item.label)
+  item.key === 'memory' ? t(memoryTip.value) : item.totalLabel ? `${t(item.label)} · ${t(item.totalLabel)} ${item.total}` : t(item.label)

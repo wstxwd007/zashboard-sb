@@ -243,7 +243,35 @@ export const proxyGroupLatencyTest = async (proxyGroupName: string) => {
 }
 
 export const allProxiesLatencyTest = async () => {
-  if (!can('latencyTest') || activeBackend.value?.type === 'native') return
+  if (!can('latencyTest')) return
+  if (activeBackend.value?.type === 'native') {
+    const session = nativeProxies()
+    if (!session || session.testing()) return
+    const name = i18n.global.t('all')
+    const key = TIP_KEY + 'native-all'
+    try {
+      const result = await session.testAll((done, total) => {
+        if (session !== nativeProxies()) return
+        showNotification({
+          key, content: 'testFinishedTip', type: 'alert-info', timeout: 3000,
+          params: { name, number: String(done), total: String(total) },
+        })
+      })
+      if (session !== nativeProxies()) return
+      if (!result) {
+        showNotification({ key, content: 'sbNativeTestInterrupted', type: 'alert-warning' })
+        return
+      }
+      showNotification({
+        key, content: 'testFinishedResultTip',
+        type: result.failed ? 'alert-warning' : 'alert-success',
+        params: { name, total: String(result.total), success: String(result.success), failed: String(result.failed) },
+      })
+    } catch (error) {
+      if (session === nativeProxies()) notifyRequestError(error)
+    }
+    return
+  }
 
   if ((independentLatencyTest.value && can('independentLatency')) || !can('nodeLatencyTest')) {
     const limit = pLimit(3)

@@ -79,7 +79,7 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
     for (let attempt = 0; attempt < 2; attempt++) {
       const debugPort = await findFreePort()
       try {
-        chrome = await launchChrome({ port: debugPort, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+        chrome = await launchChrome({ port: debugPort, args: process.platform === 'win32' ? [] : ['--no-sandbox', '--disable-dev-shm-usage'] })
         browser = await connectBrowser(debugPort)
         break
       } catch (error) {
@@ -111,6 +111,10 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             sessionStorage.setItem('zsb-native-test-init', '1')
           }
           window.__zsbRequests = { status: 0, traffic: 0, memory: 0, connections: 0, nativeConnections: 0, closeNative: 0, closeClash: 0, nativeLogs: 0, clashLogs: 0, nativeGroups: 0, nativeOutbounds: 0, nativeSelect: 0, clashSelect: 0, nativeNonRpc: 0 }
+          window.__streams = new Map()
+          window.__overlap = []
+          window.__urlTests = 0
+          window.__allTestTags = []
           const originalFetch = window.fetch
           window.fetch = function(input, init) {
             const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href)
@@ -122,6 +126,23 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             if (url.pathname.endsWith('/SubscribeGroups')) window.__zsbRequests.nativeGroups++
             if (url.pathname.endsWith('/SubscribeOutbounds')) window.__zsbRequests.nativeOutbounds++
             if (url.pathname.endsWith('/SelectOutbound')) window.__zsbRequests.nativeSelect++
+            const method = url.pathname.split('/').pop()
+            if (method === 'URLTest') {
+              window.__urlTests++
+              const bytes = new Uint8Array(init.body)
+              // Test tags are short ASCII protobuf field 1 values after the gRPC-Web envelope.
+              window.__allTestTags.push(new TextDecoder().decode(bytes.slice(7)))
+            }
+            if (method.startsWith('Subscribe')) {
+              const stop = new AbortController()
+              const signal = AbortSignal.any([init.signal, stop.signal])
+              if (window.__streams.has(method)) window.__overlap.push(method)
+              window.__streams.set(method, stop)
+              signal.addEventListener('abort', () => {
+                if (window.__streams.get(method) === stop) window.__streams.delete(method)
+              }, { once: true })
+              init = { ...init, signal }
+            }
             return originalFetch.call(this, input, init)
           }
           const originalOpen = XMLHttpRequest.prototype.open
@@ -199,12 +220,19 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
         }
         console.log('PASS browser mode ' + mode + ': ' + JSON.stringify(counts))
         if (mode === 'native-connections' || nativeOnly) {
-          assert.equal(counts.nativeLogs, 1)
+          assert.equal(counts.nativeLogs, 0, 'No background Native log subscription')
           assert.equal(counts.clashLogs, 0)
           await testConnectionTraffic(page, proxyPort)
           await page.evaluate("location.hash = '#/logs'")
           const logsReady = await waitFor(() => page.evaluate("document.querySelector('[data-native-logs]')?.dataset.nativeLogs === 'connected' && document.body.innerText.includes('test-in')"), { timeout: 15000 })
           assert.notEqual(logsReady, null, 'Real native proxy log not rendered')
+          assert.equal(await page.evaluate('window.__zsbRequests.nativeLogs'), 1)
+          await page.evaluate("window.__streams.get('SubscribeLog').abort()")
+          const resumedLog = await waitFor(() => page.evaluate("window.__zsbRequests.nativeLogs === 2 && document.querySelector('[data-native-logs]')?.dataset.nativeLogs === 'connected'"), { timeout: 15000 })
+          assert.notEqual(resumedLog, null, 'Log did not reconnect from reset')
+          await page.evaluate("window.__streams.get('SubscribeLog').abort(); location.hash = '#/proxies'")
+          await sleep(1600)
+          assert.equal(await page.evaluate('window.__zsbRequests.nativeLogs'), 2, 'Delayed retry escaped the log page')
           console.log('PASS browser Native log stream and real traffic log')
           await page.evaluate("location.hash = '#/proxies'")
           const proxiesReady = await waitFor(() => page.evaluate("document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected' && !!document.querySelector('[data-group-name=test-selector]')"), { timeout: 15000 })
@@ -237,12 +265,46 @@ export async function verifyDashboardBrowser({ origin, base, secret, clashPort, 
             const current = await fetch('http://127.0.0.1:' + clashPort + '/proxies/test-selector', { headers: { Authorization: 'Bearer ' + clashSecret }, signal: AbortSignal.timeout(5000) })
             assert.equal((await current.json()).now, 'direct-alt')
           }
+          const stopped = await waitFor(() => page.evaluate("!window.__streams.has('SubscribeLog')"), { timeout: 5000 })
+          assert.notEqual(stopped, null, 'Log subscription leaked after leaving page')
           const proxyCounts = await page.evaluate('window.__zsbRequests')
           assert.equal(proxyCounts.nativeGroups, 1)
           assert.equal(proxyCounts.nativeOutbounds, 1)
           assert.equal(proxyCounts.nativeSelect, 1)
           assert.equal(proxyCounts.clashSelect, 0)
           console.log('PASS browser Native proxy groups and actual selector mutation')
+          await page.evaluate("window.__streams.get('SubscribeGroups').abort()")
+          const recovered = await waitFor(() => page.evaluate("window.__zsbRequests.nativeGroups === 2 && document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected'"), { timeout: 15000 })
+          assert.notEqual(recovered, null, 'Dropped group stream did not recover')
+          await sleep(1200)
+          const after = await page.evaluate('window.__zsbRequests')
+          assert.equal(after.nativeGroups, 2)
+          assert.equal(after.nativeOutbounds, 1)
+          assert.equal(after.nativeConnections, 1)
+          assert.equal(after.status, 1)
+          assert.deepEqual(await page.evaluate('window.__overlap'), [])
+          console.log('PASS browser isolated group reconnect, no overlapping requests, logs released')
+          await page.evaluate("for (const key of ['SubscribeConnections','SubscribeStatus','SubscribeOutbounds']) window.__streams.get(key).abort()")
+          const restored = await waitFor(() => page.evaluate("window.__zsbRequests.nativeConnections === 2 && window.__zsbRequests.nativeOutbounds === 2 && window.__zsbRequests.status === 2 && document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected'"), { timeout: 15000 })
+          assert.notEqual(restored, null, 'Simultaneous disconnect recovery failed')
+          await page.evaluate("location.hash = '#/connections'")
+          assert.notEqual(await waitFor(() => page.evaluate("document.querySelector('[data-native-connections]')?.dataset.nativeConnections === 'connected'"), { timeout: 10000 }), null)
+          await page.evaluate("location.hash = '#/settings?section=backend'")
+          assert.notEqual(await waitFor(() => page.evaluate("document.querySelector('[data-native-metrics]')?.dataset.nativeMetrics === 'connected'"), { timeout: 10000 }), null)
+          await page.evaluate("location.hash = '#/proxies'")
+          assert.notEqual(await waitFor(() => page.evaluate("document.querySelector('[data-native-proxies]')?.dataset.nativeProxies === 'connected'"), { timeout: 10000 }), null)
+          assert.deepEqual(await page.evaluate('window.__overlap'), [])
+          assert.deepEqual(await page.evaluate('[...window.__streams.keys()].sort()'), ['SubscribeConnections','SubscribeGroups','SubscribeOutbounds','SubscribeStatus'])
+          console.log('PASS browser concurrent recovery, 4 live Native streams outside logs')
+
+          if (nativeOnly) {
+            await page.evaluate("document.querySelector('[data-latency-all]').click()")
+            const finished = await waitFor(() => page.evaluate("window.__urlTests === 2 && document.querySelector('[data-latency-all]')?.disabled === false"), { timeout: 40000 })
+            assert.notEqual(finished, null, 'Native global URLTest did not finish both leaves')
+            assert.equal(await page.evaluate('window.__urlTests'), 2)
+            assert.deepEqual(await page.evaluate('window.__allTestTags.sort()'), ['direct','direct-alt'])
+            console.log('PASS browser Native global test: two distinct leaves, no selector RPC')
+          }
         } else {
           assert.equal(counts.nativeLogs, 0)
           assert.equal(counts.clashLogs, 1)

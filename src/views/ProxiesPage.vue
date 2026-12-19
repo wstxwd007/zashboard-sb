@@ -67,7 +67,7 @@ import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folder
 import { useResizeObserver, useSessionStorage } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const nativeProxyLabels = { idle: 'sbNativeProxiesPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeProxiesConnected', failed: 'sbNativeProxiesFailed' } as const
+const nativeProxyLabels = { idle: 'sbNativeProxiesPreview', connecting: 'sbNativeConnecting', retrying: 'sbNativeRetrying', connected: 'sbNativeProxiesConnected', failed: 'sbNativeProxiesFailed' } as const
 const { padding } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,

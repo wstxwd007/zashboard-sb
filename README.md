@@ -17,6 +17,13 @@ An independently maintained, sing-box-only static dashboard derived from [Zashbo
 
 三种模式共用同一静态前端，无额外后端、宿主机管理或自动内核升级。原生接口仅在认证及 API version 4 验证通过后启用；真实互操作测试使用 sing-box 1.14.9。表中为源码实现范围，测试覆盖详见 [收口记录](docs/native-release-closeout.md)。
 
+### 原生订阅与测速（候选分支）
+
+- Native 和启用对应原生选项的 Hybrid 按通道重连。断流后先释放旧请求，再退避重试，连续失败最多重试 7 次。认证或权限错误需要先更正配置。切换后端会取消旧任务，不重放节点切换、关闭连接或测速请求。
+- 原生日志只在日志页可见时订阅。离开或隐藏页面会停止接收并清空面板内的日志列表。返回时从内核获取当前保留的日志，期间已被内核淘汰的记录无法补回。Clash 日志行为保持不变。
+- Native 全局测速按出口标签去重，跳过代理组及不适用的出口。面板同时等待最多两个结果，单个出口最长等待 15 秒。测速由内核异步执行，面板停止等待不能撤回内核已经接受的任务。测速期间避免同时使用其他客户端测速，以免时间戳混淆。
+- Linux 上，Native 统计显示 sing-box 进程常驻内存（RSS），Clash 统计估算 Go 堆和栈用量。两者都不能直接代表容器总用量。Hybrid 按实际启用的统计来源显示标签。
+
 ## 部署 / Deployment
 
 - **Clash：** 保留已有 `experimental.clash_api` 配置，面板填写 Clash API 的地址、端口及 secret。

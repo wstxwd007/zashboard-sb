@@ -44,7 +44,7 @@ import { logDisplayStyle } from '@/store/settings'
 import type { LogWithSeq } from '@/types'
 import { computed } from 'vue'
 
-const nativeLogLabels = { idle: 'sbNativeLogsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeLogsConnected', failed: 'sbNativeLogsFailed', silent: 'sbNativeLogsSilent' } as const
+const nativeLogLabels = { idle: 'sbNativeLogsPreview', connecting: 'sbNativeConnecting', retrying: 'sbNativeRetrying', connected: 'sbNativeLogsConnected', failed: 'sbNativeLogsFailed', silent: 'sbNativeLogsSilent' } as const
 const isLogTable = computed(() => logDisplayStyle.value === LIST_DISPLAY_STYLE.TABLE)
 const { padding } = usePaddingForViews({
   offsetTop: 0,

@@ -32,7 +32,7 @@ import { connectionCardGroupKey } from '@/store/connections'
 import { connectionCardLines, connectionTableColumns, isConnectionCard } from '@/store/settings'
 import { computed, onScopeDispose, watch } from 'vue'
 
-const nativeConnectionLabels = { idle: 'sbNativeConnectionsPreview', connecting: 'sbNativeConnecting', connected: 'sbNativeConnectionsConnected', failed: 'sbNativeConnectionsFailed' } as const
+const nativeConnectionLabels = { idle: 'sbNativeConnectionsPreview', connecting: 'sbNativeConnecting', retrying: 'sbNativeRetrying', connected: 'sbNativeConnectionsConnected', failed: 'sbNativeConnectionsFailed' } as const
 
 const { padding } = usePaddingForViews({
   offsetTop: 0,

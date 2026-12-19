@@ -1,4 +1,5 @@
 import { createNativeClient, type NativeStatus } from '@/api/native/client'
+import { runNativeStream } from './native-stream'
 import { ref, shallowRef } from 'vue'
 import type { Backend } from '@/types'
 import { getUrlFromBackend } from '@/helper/utils'
@@ -6,7 +7,7 @@ import { createSharedStatus } from './shared-status'
 import type { MetricsDriver, Stream, TrafficSample, MemorySample } from './types'
 
 type Client = ReturnType<typeof createNativeClient>
-type State = 'idle' | 'connecting' | 'connected' | 'fallback' | 'failed'
+type State = 'idle' | 'connecting' | 'retrying' | 'connected' | 'fallback' | 'failed'
 export const nativeMetricsState = ref<State>('idle')
 
 // Existing charts use numbers. Keep the protobuf counters exact until this display boundary.
@@ -16,12 +17,17 @@ function displayNumber(value: bigint) {
 
 export function createNativeMetrics(client: Client, onState: (state: State) => void, ownsTotals = false) {
   const shared = createSharedStatus<NativeStatus>(async (signal, emit) => {
-    for await (const sample of client.status(signal)) {
-      if (!sample.trafficAvailable) throw new Error('Native traffic statistics unavailable')
-      onState('connected')
-      emit(sample)
-    }
-    if (!signal.aborted) throw new Error('Native status stream ended')
+    await runNativeStream('status', {
+      signal,
+      heartbeat: true,
+      open: attempt => client.status(attempt),
+      receive(sample) {
+        if (!sample.trafficAvailable) throw new Error('Native traffic statistics unavailable')
+        onState('connected')
+        emit(sample)
+      },
+      interrupted: retry => onState(retry ? 'retrying' : 'failed'),
+    })
   }, () => onState('failed'))
 
   function map<T>(convert: (sample: NativeStatus) => T): Stream<T> {

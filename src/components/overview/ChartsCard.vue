@@ -64,7 +64,7 @@
           />
         </div>
         <div class="text-base-content/50 flex items-center justify-between gap-2 text-xs">
-          <span>{{ $t('memoryUsage') }} {{ memoryStr }}</span>
+          <span :title="$t(memoryTip)">{{ $t(memoryLabel) }} {{ memoryStr }}</span>
         </div>
       </div>
     </div>
@@ -78,6 +78,8 @@ import {
   downloadSpeed,
   downloadSpeedHistory,
   memory,
+  memoryLabel,
+  memoryTip,
   timeSaved,
   uploadSpeed,
   uploadSpeedHistory,
