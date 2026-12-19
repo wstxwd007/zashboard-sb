@@ -9,7 +9,7 @@
         v-for="node in nodesLatency"
         :key="node.name"
         class="flex size-3 items-center justify-center rounded-sm transition hover:scale-110"
-        :class="node.failure ? 'bg-error' : getBgColor(node.latency)"
+        :class="getBgColor(node.failure ? NOT_CONNECTED : node.latency)"
         ref="dotsRef"
         @mouseenter="(e) => makeTippy(e, node)"
         @click.stop="$emit('nodeclick', node.name)"
@@ -41,10 +41,6 @@
         :style="{
           width: getPreviewWidth(latencyCounts.bad),
         }"
-      />
-      <div
-        class="bg-error"
-        :style="{ width: getPreviewWidth(latencyCounts.failed) }"
       />
       <div
         :class="getBgColor(NOT_CONNECTED)"
@@ -91,7 +87,7 @@ const makeTippy = (e: Event, node: { name: string; latency: number; failure?: 'f
   if (node.failure) {
     const status = document.createElement('div')
     status.textContent = t(node.failure === 'timeout' ? 'latencyTimeout' : 'latencyFailed')
-    status.className = 'text-error'
+    status.className = 'text-base-content/60'
     tag.append(status)
   } else if (node.latency !== NOT_CONNECTED) {
     const latency = document.createElement('div')
@@ -149,12 +145,10 @@ const getBgColor = (latency: number) => {
 }
 
 const latencyCounts = computed(() => {
-  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0, failed: 0 }
+  const counts = { good: 0, medium: 0, bad: 0, notConnected: 0 }
 
   for (const [index, latency] of latencyList.value.entries()) {
-    if (getLatencyFailure(props.nodes[index])) {
-      counts.failed++
-    } else if (latency === NOT_CONNECTED) {
+    if (getLatencyFailure(props.nodes[index]) || latency === NOT_CONNECTED) {
       counts.notConnected++
     } else if (latency < lowLatency.value) {
       counts.good++

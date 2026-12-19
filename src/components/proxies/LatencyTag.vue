@@ -13,7 +13,7 @@
       ></span>
       <span
         v-else-if="state === 'failure'"
-        class="latency-state text-error text-[10px]"
+        class="latency-state text-[10px]"
         :title="failureText"
         :aria-label="failureText"
       >{{ failure === 'timeout' ? 'TO' : '×' }}</span>
@@ -57,7 +57,7 @@ const handlerHistoryTip = (e: Event) => {
   if (latest) {
     const row = document.createElement('div')
     row.textContent = `${dayjs(latest.time).format('HH:mm:ss')} · ${latest.status === 'success' ? `${latest.delay}ms` : failureText.value}`
-    row.className = latest.status === 'success' ? getColorForLatency(latest.delay) : 'text-error'
+    row.className = latest.status === 'success' ? getColorForLatency(latest.delay) : 'text-base-content/60'
     historyList.append(row)
   }
   for (const item of history) {
@@ -133,7 +133,7 @@ onUnmounted(() => {
 })
 
 const color = computed(() => {
-  return failure.value ? 'text-error' : getColorForLatency(latency.value)
+  return failure.value ? 'text-base-content/60' : getColorForLatency(latency.value)
 })
 
 type LatencyState = 'loading' | 'empty' | 'value' | 'failure'
