@@ -6,6 +6,7 @@ import type { Backend } from '@/types'
 import { computed, nextTick, ref } from 'vue'
 import { core, Core, resetCore } from './backend'
 import { driver } from './driver'
+import { verifyNativeStartup } from './driver/native-startup'
 import { fetchNativeBackendVersion } from './driver/native-probe'
 
 export const version = ref('')
@@ -17,7 +18,8 @@ let generation = 0
 const probeBackendVersion = async (backend: Backend, token: number) => {
   const start = Date.now()
   try {
-    const result = backend.type === 'native' ? await fetchNativeBackendVersion(backend) : await driver().system.fetchVersion()
+    const result = backend.type === 'native' ? await verifyNativeStartup(() => fetchNativeBackendVersion(backend), () => token === generation && activeBackend.value === backend)
+      : await driver().system.fetchVersion()
     if (token !== generation || activeBackend.value?.uuid !== backend.uuid) return
     if (!isSingboxVersion(result)) throw new Error('Only sing-box API is supported')
     version.value = result

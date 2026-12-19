@@ -211,3 +211,37 @@ test('Native global timeout and cancellation release slots without dispatching s
   assert.equal(sent, 3)
   assert.equal(batch.busy(), false)
 })
+
+import { Code, ConnectError } from '@connectrpc/connect'
+import { verifyNativeStartup } from '../src/assembly/driver/native-startup.ts'
+
+test('startup recovers serially and stops on exhausted retries', async () => {
+  let calls = 0
+  const verify = async () => {
+    if (++calls <= 2) throw new ConnectError('offline', Code.Unavailable)
+    return 'ready'
+  }
+  assert.equal(await verifyNativeStartup(verify, () => true, [1, 1]), 'ready')
+  assert.equal(calls, 3)
+  calls = 0
+  await assert.rejects(verifyNativeStartup(verify, () => true, [1]), /offline/)
+  assert.equal(calls, 2)
+})
+
+test('startup never retries denied, incompatible or superseded sessions', async () => {
+  for (const error of [new ConnectError('denied', Code.Unauthenticated), new ConnectError('denied', Code.PermissionDenied), new Error('version')]) {
+    let calls = 0
+    await assert.rejects(verifyNativeStartup(async () => { calls++; throw error }, () => true, [1]), error)
+    assert.equal(calls, 1)
+  }
+  let calls = 0
+  let current = true
+  const pending = verifyNativeStartup(async () => {
+    calls++
+    throw new ConnectError('offline', Code.Unavailable)
+  }, () => current, [5])
+  await Promise.resolve()
+  current = false
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.equal(calls, 1)
+})

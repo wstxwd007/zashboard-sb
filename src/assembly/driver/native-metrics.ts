@@ -1,4 +1,5 @@
 import { createNativeClient, type NativeStatus } from '@/api/native/client'
+import { verifyNativeStartup } from './native-startup'
 import { runNativeStream } from './native-stream'
 import { ref, shallowRef } from 'vue'
 import type { Backend } from '@/types'
@@ -82,7 +83,7 @@ export async function prepareNativeMetrics(backend: Backend, clashVersion: strin
     if (config.paired !== true || !config.endpoint.trim()) throw new Error('Native pairing not confirmed')
     const next = createNativeClient(config.endpoint, config.secret)
     client = next
-    const version = await next.verify()
+    const version = await verifyNativeStartup(() => next.verify(), () => token === generation)
     if (token !== generation) return false
     const normalize = (value: string) => value.trim().replace(/^sing-box\s+/i, '').replace(/^v/, '')
     if (normalize(version.version) !== normalize(clashVersion)) throw new Error('Native and Clash core versions differ')
