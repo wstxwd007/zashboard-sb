@@ -30,7 +30,7 @@
     "@tanstack/vue-table": "^8.21.3",
     "@tanstack/vue-virtual": "^3.13.35",
     "@vueuse/core": "^14.4.0",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "countup.js": "^2.10.1",
     "dayjs": "^1.11.21",
     "dompurify": "3.5.0",
