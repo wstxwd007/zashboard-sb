@@ -16,7 +16,7 @@ const output = resolve(process.argv[3] || 'native-resource.json')
 const hz = Number(execFileSync('getconf', ['CLK_TCK'], { encoding: 'utf8' }).trim())
 assert.ok(Number.isFinite(hz) && hz > 0)
 const version = execFileSync(binary, ['version'], { encoding: 'utf8' })
-assert.match(version, /sing-box version 1\.14\.9(?:\s|$)/)
+assert.match(version, /sing-box version 1\.14\.11(?:\s|$)/)
 const N = 8, payload = Buffer.alloc(16384, 65), rounds = 16, period = 500
 const auth = () => randomBytes(32).toString('hex')
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
