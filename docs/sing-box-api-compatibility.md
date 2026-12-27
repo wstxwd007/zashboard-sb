@@ -1,12 +1,12 @@
 # sing-box API compatibility and Native/Hybrid engineering
 
-Baseline: sing-box v1.14.9 (`daemon/started_service.proto`) and the existing Zashboard-SB v1.0.0 Clash client. Reference: Zashboard v3.22.0's Native client (MIT project, separately review any vendored protocol material before redistribution). The current release candidate still uses **Clash only**; the Native read-only lab is not bundled in `dist`. No production configuration or stable release is changed by this patch.
+Baseline: sing-box v1.14.x (`v1.14.9` initial / `v1.14.11` current CI baseline, `daemon/started_service.proto`, `APIVersion = 4`). Reference: Zashboard v3.22.0's Native client (MIT project). Note: sections below (`v1.0.1 scope` and `v1.1.0 milestone`) are historical engineering plans; Clash, Hybrid, and Native modes are now shipped in `v1.1.1` (see `README.md` and `docs/native-release-closeout.md` for current capabilities and test evidence). The read-only lab under `test/native-api/` remains unbundled.
 
 Upstream references (pin the protocol to the tested core version, not a moving testing branch):
 
-- https://github.com/SagerNet/sing-box/blob/v1.14.9/daemon/started_service.proto
+- https://github.com/SagerNet/sing-box/blob/v1.14.11/daemon/started_service.proto
 - https://sing-box.sagernet.org/configuration/service/api/
-- https://github.com/SagerNet/sing-box/tree/v1.14.9/experimental/clashapi
+- https://github.com/SagerNet/sing-box/tree/v1.14.11/experimental/clashapi
 - https://github.com/Zephyruso/zashboard/tree/v3.22.0
 
 ## Capability ownership (target, not shipped Native implementation)
@@ -81,3 +81,8 @@ Browser (real browser gRPC-Web and CORS): from repository root, run `python -m h
 6. Candidate tests: existing Clash suite on released and target core, isolated Native-only and paired Hybrid; startup/reconnect/auth/CORS/PNA/HTTPS; one stream per feature and no duplicates; backend switch with delayed read and uncertain writes; chart count 1/2/3, folded sidebar, theme and saved preferences; proxy/connection/log behavior; native update semantics. Compare identical workload CPU, RSS, bytes/sec, API request counts and active subscriptions on native Linux and container (including ARM64) before claiming resource savings. Maintain the public release and high/critical security and license gates.
 
 Do not publish incomplete Native support as v1.0.1. Keep the production RB5009 running the existing stable UI and current API until the candidate is verified. The lab can run independently of any panel deployment.
+
+## Upstream protocol tracking (v1.14.11 & v1.15.0-beta)
+
+- **sing-box `v1.14.11` (stable)**: `daemon/started_service.proto` has no changes compared to `v1.14.9` and `APIVersion` remains `4`. CI interoperability workflows have been bumped to `v1.14.11`.
+- **sing-box `v1.15.0-beta.6` (pre-release)**: `APIVersion` is bumped to `6` in `daemon/started_service.go`. `daemon/started_service.proto` adds unified VPN status/auth RPCs, `TailscaleReauthenticate`, `USBIPServerStatus.readOnly`, and an optional `Log.defaultLevel = 3` field. None of the 13 core RPCs consumed by `src/api/native/client.ts` change wire layout, but because the client enforces `NATIVE_API_VERSION === 4` fail-closed, Native mode will currently decline `1.15.0` cores until `1.15.0` stabilizes and is explicitly verified against a real core.

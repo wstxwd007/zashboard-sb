@@ -2,7 +2,7 @@ name: Native API real-core resource comparison
 'on':
   workflow_dispatch:
   push:
-    branches: ['candidate/native-closeout-r1']
+    branches: ['candidate/**']
     paths:
       - 'test/native-api/resource-benchmark.mjs'
       - '.github/workflows/native-resource.yml'
@@ -28,8 +28,8 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/zsb-native-resource"
           mkdir -p "$root"
-          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-amd64-glibc.tar.gz -o "$root/core.tar.gz"
-          echo "426ad7ec5957493d5087ed2f11cd197b185b1e5c3bec5cb2b9dec7a5b23a88d4  $root/core.tar.gz" | sha256sum -c -
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-linux-amd64-glibc.tar.gz -o "$root/core.tar.gz"
+          echo "26299981d00bdacfd90e9da65f11af8a8e3f8c26f46f678a5ea3982d40db196f  $root/core.tar.gz" | sha256sum -c -
           tar -xzf "$root/core.tar.gz" -C "$root"
           binary="$(find "$root" -type f -name sing-box -print -quit)"
           test -x "$binary"

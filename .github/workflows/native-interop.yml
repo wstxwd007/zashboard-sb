@@ -40,9 +40,9 @@ jobs:
           root="$RUNNER_TEMP/zsb-native-core"
           mkdir -p "$root"
           curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
-            https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-amd64-glibc.tar.gz \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-linux-amd64-glibc.tar.gz \
             -o "$root/core.tar.gz"
-          echo "426ad7ec5957493d5087ed2f11cd197b185b1e5c3bec5cb2b9dec7a5b23a88d4  $root/core.tar.gz" | sha256sum -c -
+          echo "26299981d00bdacfd90e9da65f11af8a8e3f8c26f46f678a5ea3982d40db196f  $root/core.tar.gz" | sha256sum -c -
           tar -xzf "$root/core.tar.gz" -C "$root"
           binary="$(find "$root" -type f -name sing-box -print -quit)"
           test -n "$binary"
@@ -52,9 +52,9 @@ jobs:
       - name: Run real gRPC-Web and dashboard browser smoke test
         env:
           ZSB_NATIVE_BROWSER: '1'
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.11
       - name: Verify Native-only core without Clash listener
         env:
           ZSB_NATIVE_BROWSER: '1'
           ZSB_NATIVE_ONLY: '1'
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.11

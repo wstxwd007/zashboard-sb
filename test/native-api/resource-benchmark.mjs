@@ -280,7 +280,7 @@ try {
         [metric, median(all.filter(row => row.mode === mode).map(row => row[name][metric]))]))]))]))
   await writeFile(output, JSON.stringify({
     scope: 'Linux real core, synthetic local direct proxy; protocol client only, not browser or RouterOS. Received application bytes exclude transport framing except gRPC-Web body framing; WS payload vs gRPC-Web body are not exact wire bytes. CPU percentages use one logical core.',
-    core: '1.14.9', repeats: 3, connections: N, rounds, payloadBytes: payload.length, intervalMs: period, summary, results: all,
+    core: '1.14.11', repeats: 3, connections: N, rounds, payloadBytes: payload.length, intervalMs: period, summary, results: all,
   }, null, 2))
 } catch {
   console.error('Native resource benchmark failed; no valid final report. Inspect isolated phase assertions locally.')

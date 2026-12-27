@@ -15,9 +15,9 @@ An independently maintained, sing-box-only static dashboard derived from [Zashbo
 | 规则、DNS 查询及缓存清理 | 支持 | 支持 | 不提供 |
 | 在线面板升级（同源 Clash /ui/） | 支持 | 支持 | 不提供 |
 
-三种模式共用同一静态前端，无额外后端、宿主机管理或自动内核升级。原生接口仅在认证及 API version 4 验证通过后启用；真实互操作测试使用 sing-box 1.14.9。表中为源码实现范围，测试覆盖详见 [收口记录](docs/native-release-closeout.md)。
+三种模式共用同一静态前端，无额外后端、宿主机管理或自动内核升级。原生接口仅在认证及 API version 4 验证通过后启用（尚未适配 `sing-box 1.15.0-beta` 的 API version 6）；CI 互操作基线已更新至 sing-box 1.14.11（v1.1.0/v1.1.1 历史实测见 [收口记录](docs/native-release-closeout.md)）。
 
-### 原生订阅与测速（候选分支）
+### 原生订阅与测速
 
 - Native 和启用对应原生选项的 Hybrid 按通道重连。断流后先释放旧请求，再退避重试，连续失败最多重试 7 次。认证或权限错误需要先更正配置。切换后端会取消旧任务，不重放节点切换、关闭连接或测速请求。
 - 原生日志只在日志页可见时订阅。离开或隐藏页面会停止接收并清空面板内的日志列表。返回时从内核获取当前保留的日志，期间已被内核淘汰的记录无法补回。Clash 日志行为保持不变。

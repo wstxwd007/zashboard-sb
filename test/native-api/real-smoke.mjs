@@ -14,7 +14,7 @@ import { createNativeConnectionState } from '../../src/assembly/driver/native-co
 import { verifyDashboardBrowser } from './real-browser.mjs'
 
 const binary = resolve(process.argv[2] || './sing-box')
-const expectedVersion = process.argv[3] || '1.14.9'
+const expectedVersion = process.argv[3] || '1.14.11'
 const nativeOnly = process.env.ZSB_NATIVE_ONLY === '1'
 const secret = randomBytes(32).toString('hex')
 const clashSecret = randomBytes(32).toString('hex')

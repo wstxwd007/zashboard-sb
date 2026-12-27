@@ -20,16 +20,16 @@ jobs:
         include:
           - os: ubuntu-24.04-arm
             arch: ARM64
-            asset: sing-box-1.14.9-linux-arm64-glibc.tar.gz
-            sha256: fdbb1ee74dd3ae585a57fb906525231be74bf1d3e44de768d3e63e6e5a4cd22b
+            asset: sing-box-1.14.11-linux-arm64-glibc.tar.gz
+            sha256: 766ff3b868dff8fc6cc0020acddab960bedb47d1a375a302d24062e0dc12ff8f
           - os: windows-2022
             arch: X64
-            asset: sing-box-1.14.9-windows-amd64.zip
-            sha256: 51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1
+            asset: sing-box-1.14.11-windows-amd64.zip
+            sha256: 8cccfc8e6c8f1fe5c52095f62140b86c0b507a94b94010db4281b7dec7c27405
           - os: macos-26
             arch: ARM64
-            asset: sing-box-1.14.9-darwin-arm64.tar.gz
-            sha256: eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5
+            asset: sing-box-1.14.11-darwin-arm64.tar.gz
+            sha256: d0a70b99f597a6c8fdda1e74f3d378f534dea04c2ca43517f25717545b33f01a
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -61,7 +61,7 @@ jobs:
           asset = os.environ['ASSET']
           archive = root / asset
           subprocess.run(['curl', '--fail', '--location', '--retry', '3', '--proto', '=https', '--tlsv1.2',
-              'https://github.com/SagerNet/sing-box/releases/download/v1.14.9/' + asset, '-o', str(archive)], check=True)
+              'https://github.com/SagerNet/sing-box/releases/download/v1.14.11/' + asset, '-o', str(archive)], check=True)
           assert hashlib.sha256(archive.read_bytes()).hexdigest() == os.environ['SHA256']
           name = 'sing-box.exe' if os.name == 'nt' else 'sing-box'
           if asset.endswith('.zip'):
@@ -83,9 +83,9 @@ jobs:
           PY
       - name: Real Native API with Clash listener
         shell: bash
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.11
       - name: Real Native API without Clash listener
         shell: bash
         env:
           ZSB_NATIVE_ONLY: '1'
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.9
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning test/native-api/real-smoke.mjs "$ZSB_NATIVE_BINARY" 1.14.11
